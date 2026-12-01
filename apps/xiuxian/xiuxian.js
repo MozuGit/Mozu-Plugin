@@ -1,6 +1,5 @@
 import Config from '#Config'
-import { RegExp } from '../../model/xiuxian/index.js'
-import { xiuxianText } from '../../model/xiuxian/tools/xiuxianText.js'
+import { RegExp, xiuxianText } from '../../model/xiuxian/index.js'
 
 export class MozuXiuxian extends plugin {
   constructor() {
