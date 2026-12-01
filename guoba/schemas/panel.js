@@ -72,5 +72,64 @@ export default [
         }
       ]
     }
+  },
+  {
+    component: 'Divider',
+    label: '面版登录令牌',
+    componentProps: {
+      type: 'horizontal',
+      style: {
+        fontWeight: 'bold',
+        color: 'rgb(76, 113, 201)',
+        fontSize: '16px'
+      },
+      orientation: 'left',
+      plain: true
+    }
+  },
+  {
+    field: 'panel.auth.token_ttl',
+    label: '登录令牌有效期',
+    bottomHelpMessage: '登录令牌有效期（秒，-1 表示永不过期）',
+    component: 'InputNumber',
+    componentProps: {
+      placeholder: '请输入登录令牌有效期',
+      min: -1,
+      step: 86400,
+      style: {
+        width: '180px'
+      }
+    },
+    required: true
+  },
+  {
+    field: 'panel.auth.max_password_attempts',
+    label: '最大密码尝试次数',
+    bottomHelpMessage: '单个 IP 连续密码错误上限',
+    component: 'InputNumber',
+    componentProps: {
+      placeholder: '请输入最大密码尝试次数',
+      min: 0,
+      step: 1,
+      style: {
+        width: '180px'
+      }
+    },
+    required: true
+  },
+  {
+    field: 'panel.auth.max_code_attempts',
+    label: '最大验证码尝试次数',
+    bottomHelpMessage: '单次验证码允许的尝试次数',
+    component: 'InputNumber',
+    componentProps: {
+      placeholder: '请输入最大验证码尝试次数',
+      min: -1,
+      step: 86400,
+      style: {
+        width: '180px'
+      }
+    },
+    required: true
   }
 ]

@@ -221,7 +221,11 @@ const handleChangePassword = async (req, res) => {
 
   const newToken = crypto.randomBytes(32).toString('hex')
   const newTokenKey = tokenKey(newToken)
-  await Redis.set(newTokenKey, '1', 'EX', TOKEN_TTL)
+  if (TOKEN_TTL === -1) {
+    await Redis.set(newTokenKey, '1')
+  } else {
+    await Redis.set(newTokenKey, '1', 'EX', TOKEN_TTL)
+  }
 
   try {
     const keys = await Redis.keys(tokenKey('*'))
@@ -282,7 +286,11 @@ const handleNormalLogin = async (req, res) => {
 
   if (passwordOk && (!isTotpEnabled() || TwoFactorAuth.verifyToken(Config.panel.login.totp.secret, req.body.token))) {
     const token = crypto.randomBytes(32).toString('hex')
-    await Redis.set(tokenKey(token), '1', 'EX', TOKEN_TTL)
+    if (TOKEN_TTL === -1) {
+      await Redis.set(tokenKey(token), '1')
+    } else {
+      await Redis.set(tokenKey(token), '1', 'EX', TOKEN_TTL)
+    }
     await Redis.del(errorKey)
     res.json({
       success: true,

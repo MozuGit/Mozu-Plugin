@@ -1,0 +1,8 @@
+# 登录令牌有效期（秒，-1 表示永不过期）
+token_ttl: 604800
+
+# 单个 IP 连续密码错误上限
+max_password_attempts: 10
+
+# 单次验证码允许的尝试次数
+max_code_attempts: 5

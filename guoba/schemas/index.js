@@ -61,7 +61,8 @@ export function setConfigData(data, { Result }) {
     { dir: 'example', file: 'fayan', data: nested.example.fayan },
     { dir: 'example', file: 'like', data: nested.example.like },
     { dir: 'example', file: 'chosenOne', data: nested.example.chosenOne },
-    { dir: 'panel', file: 'login', data: nested.panel.login }
+    { dir: 'panel', file: 'login', data: nested.panel.login },
+    { dir: 'panel', file: 'auth', data: nested.panel.auth }
   ])
   handleXiuxianConfig(nested.xiuxian)
   return Result.ok({}, '保存成功喵~')
