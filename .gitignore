@@ -10,4 +10,4 @@ pnpm-workspace.yaml
 /config/*/config
 
 # 备份文件
-/backup/xiuxian/*
+/backup/*
