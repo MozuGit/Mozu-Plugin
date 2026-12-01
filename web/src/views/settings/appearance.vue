@@ -126,36 +126,15 @@
     <section class="panel-section lg-glass">
       <div class="section-head">
         <span class="section-icon">
-          <FontSizeOutlined />
+          <SkinOutlined />
         </span>
         <div class="section-head__copy">
-          <h3>排版与界面</h3>
-          <p>调整字体、圆角与玻璃质感，让界面更贴合你的阅读习惯</p>
+          <h3>界面质感</h3>
+          <p>调整圆角、玻璃质感与动效，让界面更贴合你的阅读习惯</p>
         </div>
       </div>
 
       <div class="panel-rows">
-        <div class="panel-row">
-          <div class="row-copy">
-            <div class="row-title">界面字体</div>
-            <div class="row-desc">默认跟随系统字体，也可以切换为插件内置的 Loli 字体</div>
-          </div>
-          <div class="row-control">
-            <div class="pill-group">
-              <button
-                v-for="font in FONT_STYLES"
-                :key="font.id"
-                type="button"
-                class="pill"
-                :class="{ active: appearance.font === font.id }"
-                @click="appearance.font = font.id"
-              >
-                {{ font.name }}
-              </button>
-            </div>
-          </div>
-        </div>
-
         <div class="panel-row">
           <div class="row-copy">
             <div class="row-title">界面圆角</div>
@@ -233,17 +212,16 @@ import { message } from 'ant-design-vue'
 import {
   BgColorsOutlined,
   CheckOutlined,
-  FontSizeOutlined,
   HighlightOutlined,
   InfoCircleOutlined,
   PictureOutlined,
-  ReloadOutlined
+  ReloadOutlined,
+  SkinOutlined
 } from '@ant-design/icons-vue'
 import {
   ACCENT_COLORS,
   BACKGROUND_STYLES,
   CORNER_STYLES,
-  FONT_STYLES,
   GLASS_STYLES,
   MOTION_STYLES,
   THEME_PRESETS,

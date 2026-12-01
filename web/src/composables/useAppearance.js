@@ -135,25 +135,13 @@ export const MOTION_STYLES = [
   { id: 'off', name: '关闭' }
 ]
 
-export const FONT_STYLES = [
-  { id: 'system', name: '系统' },
-  { id: 'loli', name: 'Loli' }
-]
-
-const FONT_STACKS = {
-  loli: "'Loli', 'Heiti SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', sans-serif",
-  system:
-    "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', sans-serif"
-}
-
 const DEFAULT_STATE = {
   preset: 'aurora',
   accent: 'violet',
   background: 'aurora',
   glass: 'clear',
   corner: 'default',
-  motion: 'full',
-  font: 'system'
+  motion: 'full'
 }
 
 const VALIDATORS = {
@@ -162,8 +150,7 @@ const VALIDATORS = {
   background: (value) => BACKGROUND_STYLES.some((item) => item.id === value),
   glass: (value) => GLASS_STYLES.some((item) => item.id === value),
   corner: (value) => CORNER_STYLES.some((item) => item.id === value),
-  motion: (value) => MOTION_STYLES.some((item) => item.id === value),
-  font: (value) => FONT_STYLES.some((item) => item.id === value)
+  motion: (value) => MOTION_STYLES.some((item) => item.id === value)
 }
 
 function readStoredState() {
@@ -178,9 +165,6 @@ function readStoredState() {
         fallback[key] = parsed[key]
       }
     }
-    if (!parsed.version) {
-      fallback.font = 'system'
-    }
   } catch {}
   return fallback
 }
@@ -191,7 +175,6 @@ const currentPreset = computed(() => THEME_PRESETS.find((item) => item.id === st
 const currentAccent = computed(() => ACCENT_COLORS.find((item) => item.id === state.accent) || ACCENT_COLORS[0])
 const currentGlass = computed(() => GLASS_STYLES.find((item) => item.id === state.glass) || GLASS_STYLES[0])
 const currentCorner = computed(() => CORNER_STYLES.find((item) => item.id === state.corner) || CORNER_STYLES[1])
-const fontStack = computed(() => FONT_STACKS[state.font] || FONT_STACKS.system)
 
 function applyAppearance() {
   if (typeof document === 'undefined') return
@@ -216,12 +199,10 @@ function applyAppearance() {
   root.style.setProperty('--lg-radius', corner.base)
   root.style.setProperty('--lg-radius-sm', corner.small)
   root.style.setProperty('--lg-radius-lg', corner.large)
-  root.style.setProperty('--lg-font', fontStack.value)
 
   root.dataset.background = state.background
   root.dataset.glass = state.glass
   root.dataset.motion = state.motion
-  root.dataset.font = state.font
 }
 
 function persistAppearance() {
@@ -241,7 +222,6 @@ export function useAppearance() {
     accent: currentAccent,
     glass: currentGlass,
     corner: currentCorner,
-    fontStack,
     accentColor: computed(() => currentAccent.value.color),
     radiusToken: computed(() => currentCorner.value.token),
     resetAppearance

@@ -1,1 +1,1 @@
-import{a as e}from"./index4.js";import{j as t}from"./index.js";function n(){let n=t();return{ensureAuth:()=>localStorage.getItem(`token`)?!0:(e.warning(`请先登录`),n.push(`/login`),document.title=`魔族陌 - 登录`,!1)}}export{n as t};
+import{a as e}from"./index4.js";import{A as t}from"./index.js";function n(){let n=t();return{ensureAuth:()=>localStorage.getItem(`token`)?!0:(e.warning(`请先登录`),n.push(`/login`),document.title=`魔族陌 - 登录`,!1)}}export{n as t};

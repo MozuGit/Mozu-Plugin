@@ -87,7 +87,7 @@ import { useMobile } from './composables/useMobile'
 const router = useRouter()
 const route = useRoute()
 
-const { accentColor, fontStack, radiusToken } = useAppearance()
+const { accentColor, radiusToken } = useAppearance()
 const { isMobile } = useMobile()
 const collapsed = ref(false)
 
@@ -99,10 +99,9 @@ watch(
   { immediate: true }
 )
 
-// 全局字体与强调色跟随外观设置
+// 强调色与圆角跟随外观设置
 const themeConfig = computed(() => ({
   token: {
-    fontFamily: fontStack.value,
     colorPrimary: accentColor.value,
     colorInfo: accentColor.value,
     colorLink: accentColor.value,
