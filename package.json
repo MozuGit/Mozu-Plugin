@@ -32,7 +32,8 @@
   "scripts": {
     "build": "vite build",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "backup:tool": "node scripts/backup-tool.js"
   },
   "imports": {
     "#Config": "./model/Config/Config.js",

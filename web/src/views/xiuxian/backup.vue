@@ -63,7 +63,7 @@
       width="450px"
     >
       <a-form :label-col="{ span: 6 }" :wrapper-col="{ span: 18 }">
-        <a-form-item label="备份文件名" help="留空则自动生成时间格式文件名">
+        <a-form-item label="备份文件名" help="留空则自动生成时间格式文件名 保存为 .mzb 二进制备份">
           <a-input v-model:value="backupFilename" placeholder="例如：2026-01-01_12:00" />
         </a-form-item>
       </a-form>
@@ -175,9 +175,7 @@ const fetchBackupList = async (silent = false) => {
     const data = await request('/api/xiuxian/backup?action=getlist')
     let parsedList = []
     if (data?.backups && Array.isArray(data.backups)) {
-      parsedList = data.backups.map((filename) => ({
-        filename: filename.replace(/\.json$/, '')
-      }))
+      parsedList = data.backups.map((filename) => ({ filename }))
     }
     backupList.value = parsedList
     setCachedData(parsedList)

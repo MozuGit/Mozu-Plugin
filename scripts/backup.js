@@ -1,10 +1,21 @@
+import fs from 'node:fs'
 import path from 'node:path'
 
 import Redis from '#Redis'
-import fs from 'node:fs'
-import { Writable } from 'node:stream'
+
+import {
+  MzbError,
+  MzbFileWritable,
+  decodeRecords,
+  isMzbBuffer,
+  isSupportedType,
+  readHeader,
+  readTrailer,
+  verifyChecksum
+} from './mzb.js'
 
 const MOZU_PREFIX = 'Mozu:'
+const BATCH_SIZE = 100
 
 function isMozuKey(key) {
   return typeof key === 'string' && key.startsWith(MOZU_PREFIX)
@@ -14,69 +25,52 @@ function isMozuPattern(pattern) {
   return typeof pattern === 'string' && pattern.startsWith(MOZU_PREFIX)
 }
 
-class JsonArrayFileWritable extends Writable {
-  constructor(filePath) {
-    super({ objectMode: true })
-    this.filePath = filePath
-    this.fileStream = null
-    this.firstRecord = true
-    this.totalExported = 0
-  }
-
-  _construct(callback) {
-    this.fileStream = fs.createWriteStream(this.filePath)
-    this.fileStream.on('error', (err) => this.destroy(err))
-    this.fileStream.write('[\n', callback)
-  }
-
-  _write(record, _enc, callback) {
-    const prefix = this.firstRecord ? '' : ',\n'
-    const text = prefix + JSON.stringify(record, null, 2)
-    this.firstRecord = false
-    this.totalExported += 1
-
-    if (this.fileStream.write(text)) {
-      callback()
-    } else {
-      this.fileStream.once('drain', callback)
-    }
-  }
-
-  _final(callback) {
-    this.fileStream.end('\n]', callback)
-  }
-
-  _destroy(err, callback) {
-    if (this.fileStream && !this.fileStream.destroyed && !this.fileStream.writableEnded) {
-      this.fileStream.destroy()
-    }
-    callback(err)
-  }
+function toText(value) {
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return ''
+  if (Buffer.isBuffer(value)) return value.toString('utf8')
+  return String(value)
 }
 
-function writeAsync(writable, chunk) {
+function writeRecord(writable, record) {
   return new Promise((resolve, reject) => {
     if (writable.destroyed) {
-      return reject(new Error('writable destroyed'))
+      return reject(new MzbError('备份写入器已关闭'))
     }
-    const ok = writable.write(chunk, (err) => {
-      if (err) reject(err)
-    })
-    if (ok) {
-      resolve()
-    } else {
-      writable.once('drain', resolve)
-      writable.once('error', reject)
-    }
+    writable.write(record, (error) => (error ? reject(error) : resolve()))
   })
 }
 
 function endAsync(writable) {
   return new Promise((resolve, reject) => {
-    writable.end((err) => (err ? reject(err) : resolve()))
+    writable.end((error) => (error ? reject(error) : resolve()))
   })
 }
 
+async function scanAllKeys(pattern) {
+  return new Promise((resolve, reject) => {
+    const keys = []
+    const stream = Redis.scanStream({ match: pattern, count: 100 })
+    stream.on('data', (batch) => keys.push(...batch))
+    stream.on('end', () => resolve(keys))
+    stream.on('error', reject)
+  })
+}
+
+const VALUE_GETTERS = {
+  string: (key) => Redis.get(key),
+  hash: (key) => Redis.hgetall(key),
+  list: (key) => Redis.lrange(key, 0, -1),
+  set: (key) => Redis.smembers(key),
+  zset: (key) => Redis.zrange(key, 0, -1, 'WITHSCORES')
+}
+
+/**
+ * 把匹配 pattern 的键备份为 .mzb 二进制文件
+ * @param {string} pattern Redis key 匹配模式，必须以 "Mozu:" 开头
+ * @param {string} outputFile 输出文件路径
+ * @returns {Promise<number|null|false>} 成功返回记录数；pattern 非法返回 null；目录创建失败返回 false
+ */
 async function backupKeys(pattern, outputFile) {
   if (!isMozuPattern(pattern)) {
     logger.warn(`backupKeys: 非法 pattern "${pattern}"，必须以 "${MOZU_PREFIX}" 开头`)
@@ -90,18 +84,10 @@ async function backupKeys(pattern, outputFile) {
     return false
   }
 
-  const target = new JsonArrayFileWritable(outputFile)
-
-  const getValueByType = async (key, type) => {
-    const valueGetters = {
-      string: () => Redis.get(key),
-      hash: () => Redis.hgetall(key),
-      list: () => Redis.lrange(key, 0, -1),
-      set: () => Redis.smembers(key),
-      zset: () => Redis.zrange(key, 0, -1, 'WITHSCORES')
-    }
-    return valueGetters[type] ? await valueGetters[type]() : null
-  }
+  const target = new MzbFileWritable(outputFile)
+  target.on('error', (error) => {
+    logger.error(`[Mozu-Plugin][备份] 写入备份文件失败：${error?.message || error}`)
+  })
 
   try {
     for await (const keys of Redis.scanStream({ match: pattern, count: 100 })) {
@@ -115,19 +101,20 @@ async function backupKeys(pattern, outputFile) {
       })
       const typeTtlResults = await pipeline.exec()
 
-      const valuePromises = validKeys.map(async (key, index) => {
-        const type = typeTtlResults[index * 2][1]
-        const ttl = typeTtlResults[index * 2 + 1][1]
-        const value = await getValueByType(key, type)
-        return { key, type, ttl: ttl > 0 ? ttl : null, value }
-      })
-
-      const records = await Promise.all(valuePromises)
+      const records = await Promise.all(
+        validKeys.map(async (key, index) => {
+          const type = typeTtlResults[index * 2]?.[1]
+          const ttl = typeTtlResults[index * 2 + 1]?.[1]
+          if (!isSupportedType(type)) return null
+          const value = await VALUE_GETTERS[type](key)
+          if (value === null || value === undefined) return null
+          return { key, type, ttl: ttl > 0 ? ttl : null, value }
+        })
+      )
 
       for (const record of records) {
-        if (record.value === null) continue
-        if (!isMozuKey(record.key)) continue
-        await writeAsync(target, record)
+        if (!record || !isMozuKey(record.key)) continue
+        await writeRecord(target, record)
       }
     }
 
@@ -135,21 +122,24 @@ async function backupKeys(pattern, outputFile) {
 
     return target.totalExported
   } catch (error) {
+    const cleanup = () => {
+      try {
+        fs.rmSync(outputFile, { force: true })
+      } catch {}
+    }
+    if (target.closed) cleanup()
+    else target.once('close', cleanup)
     if (!target.destroyed) target.destroy(error)
     throw error
   }
 }
 
-async function scanAllKeys(pattern) {
-  return new Promise((resolve, reject) => {
-    const keys = []
-    const stream = Redis.scanStream({ match: pattern, count: 100 })
-    stream.on('data', (batch) => keys.push(...batch))
-    stream.on('end', () => resolve(keys))
-    stream.on('error', reject)
-  })
-}
-
+/**
+ * 还原备份文件
+ * @param {string} backupFile 备份文件路径
+ * @param {{purge?: boolean, pattern?: string}} [options] 还原选项
+ * @returns {Promise<number|null>} 还原的记录数；key 非法返回 null
+ */
 async function restoreKeys(backupFile, options = {}) {
   const { purge = true, pattern = `${MOZU_PREFIX}*` } = options
 
@@ -159,95 +149,143 @@ async function restoreKeys(backupFile, options = {}) {
   }
 
   try {
-    let content = fs.readFileSync(backupFile, 'utf8').trim()
-    if (!content.startsWith('[')) content = '[' + content
-    if (!content.endsWith(']')) content = content + ']'
-    content = content.replace(/,\s*([}\]])/g, '$1').replace(/,\s*,/g, ',')
-
-    const data = JSON.parse(content)
-
-    const invalidRecord = data.find((r) => !isMozuKey(r.key))
-    if (invalidRecord) {
-      logger.warn(`restoreKeys: 备份文件中存在非法 key "${invalidRecord.key}"，必须以 "${MOZU_PREFIX}" 开头`)
-      return null
-    }
-
-    let restoredCount = 0
-    const BATCH_SIZE = 100
-
-    const backupKeySet = new Set(data.map((r) => r.key))
-
-    let deletedCount = 0
-    if (purge) {
-      const existingKeys = await scanAllKeys(pattern)
-      const keysToDelete = existingKeys.filter((k) => isMozuKey(k) && !backupKeySet.has(k))
-
-      for (let i = 0; i < keysToDelete.length; i += BATCH_SIZE) {
-        const batch = keysToDelete.slice(i, i + BATCH_SIZE)
-        if (batch.length > 0) {
-          await Redis.unlink(...batch)
-          deletedCount += batch.length
-        }
-      }
-    }
-
-    for (let i = 0; i < data.length; i += BATCH_SIZE) {
-      const batch = data.slice(i, i + BATCH_SIZE)
-
-      const keysInBatch = batch.map((r) => r.key)
-      if (keysInBatch.length > 0) {
-        await Redis.del(...keysInBatch)
-      }
-
-      const pipeline = Redis.pipeline()
-
-      batch.forEach((record) => {
-        const { key, type, ttl, value } = record
-
-        const restoreStrategies = {
-          string: () => pipeline.set(key, value),
-          hash: () => {
-            if (value && Object.keys(value).length > 0) {
-              pipeline.hset(key, value)
-            }
-          },
-          list: () => {
-            if (value?.length > 0) {
-              pipeline.rpush(key, ...value)
-            }
-          },
-          set: () => {
-            if (value?.length > 0) {
-              pipeline.sadd(key, ...value)
-            }
-          },
-          zset: () => {
-            if (value?.length > 0) {
-              const args = [key]
-              for (let j = 0; j < value.length; j += 2) {
-                args.push(value[j + 1], value[j])
-              }
-              pipeline.zadd(...args)
-            }
-          }
-        }
-
-        restoreStrategies[type]?.()
-
-        if (ttl) {
-          pipeline.expire(key, ttl)
-        }
-      })
-
-      await pipeline.exec()
-      restoredCount += batch.length
-    }
-
-    return restoredCount
+    const buffer = fs.readFileSync(backupFile)
+    const restored = isMzbBuffer(buffer)
+      ? await restoreMzbBuffer(buffer, { purge, pattern })
+      : await restoreJsonBuffer(buffer, { purge, pattern })
+    return restored
   } catch (error) {
     logger.error(error)
     throw error
   }
+}
+
+async function restoreMzbBuffer(buffer, { purge, pattern }) {
+  const header = readHeader(buffer)
+  const trailer = readTrailer(buffer)
+  verifyChecksum(buffer, header, trailer)
+
+  const backupKeySet = new Set()
+  let recordCount = 0
+  for (const record of decodeRecords(buffer, header)) {
+    if (!isMozuKey(record.key)) {
+      logger.warn(`restoreKeys: 备份文件中存在非法 key "${record.key}"，必须以 "${MOZU_PREFIX}" 开头`)
+      return null
+    }
+    backupKeySet.add(record.key)
+    recordCount += 1
+  }
+
+  if (recordCount !== trailer.recordCount) {
+    throw new MzbError(
+      `记录数与文件尾声明不一致（实际 ${recordCount}，文件记录 ${trailer.recordCount}），备份文件可能已损坏`
+    )
+  }
+
+  if (purge) await purgeMissingKeys(backupKeySet, pattern)
+
+  return await writeRecords(decodeRecords(buffer, header))
+}
+
+async function restoreJsonBuffer(buffer, { purge, pattern }) {
+  let content = buffer.toString('utf8').trim()
+  if (!content) throw new Error('备份文件为空')
+
+  if (!content.startsWith('[')) content = '[' + content
+  if (!content.endsWith(']')) content = content + ']'
+  content = content.replace(/,\s*([}\]])/g, '$1').replace(/,\s*,/g, ',')
+
+  let data
+  try {
+    data = JSON.parse(content)
+  } catch (error) {
+    throw new Error(`备份文件不是有效的 JSON：${error?.message || error}`)
+  }
+  if (!Array.isArray(data)) throw new Error('备份文件不是有效的记录数组')
+
+  const invalidRecord = data.find((record) => !record || !isMozuKey(record.key))
+  if (invalidRecord) {
+    logger.warn(`restoreKeys: 备份文件中存在非法 key "${invalidRecord?.key}"，必须以 "${MOZU_PREFIX}" 开头`)
+    return null
+  }
+
+  const backupKeySet = new Set(data.map((record) => record.key))
+  if (purge) await purgeMissingKeys(backupKeySet, pattern)
+
+  return await writeRecords(data)
+}
+
+async function purgeMissingKeys(backupKeySet, pattern) {
+  const existingKeys = await scanAllKeys(pattern)
+  const keysToDelete = existingKeys.filter((key) => isMozuKey(key) && !backupKeySet.has(key))
+
+  let deletedCount = 0
+  for (let index = 0; index < keysToDelete.length; index += BATCH_SIZE) {
+    const batch = keysToDelete.slice(index, index + BATCH_SIZE)
+    if (batch.length > 0) {
+      await Redis.unlink(...batch)
+      deletedCount += batch.length
+    }
+  }
+  return deletedCount
+}
+
+function applyRecord(pipeline, record) {
+  const { key, type, ttl, value } = record
+
+  switch (type) {
+    case 'string':
+      pipeline.set(key, toText(value))
+      break
+    case 'hash':
+      if (value && Object.keys(value).length > 0) pipeline.hset(key, value)
+      break
+    case 'list':
+      if (Array.isArray(value) && value.length > 0) pipeline.rpush(key, ...value.map(toText))
+      break
+    case 'set':
+      if (Array.isArray(value) && value.length > 0) pipeline.sadd(key, ...value.map(toText))
+      break
+    case 'zset': {
+      if (Array.isArray(value) && value.length >= 2) {
+        const args = [key]
+        for (let index = 0; index + 1 < value.length; index += 2) {
+          args.push(toText(value[index + 1]), toText(value[index]))
+        }
+        pipeline.zadd(...args)
+      }
+      break
+    }
+  }
+
+  if (typeof ttl === 'number' && ttl > 0) pipeline.expire(key, ttl)
+}
+
+async function writeRecords(records) {
+  let restoredCount = 0
+  let batch = []
+
+  const flush = async () => {
+    if (batch.length === 0) return
+    const current = batch
+    batch = []
+
+    await Redis.del(...current.map((record) => record.key))
+
+    const pipeline = Redis.pipeline()
+    for (const record of current) applyRecord(pipeline, record)
+    await pipeline.exec()
+
+    restoredCount += current.length
+  }
+
+  for (const record of records) {
+    batch.push(record)
+    if (batch.length >= BATCH_SIZE) await flush()
+  }
+  await flush()
+
+  return restoredCount
 }
 
 export { backupKeys, restoreKeys }

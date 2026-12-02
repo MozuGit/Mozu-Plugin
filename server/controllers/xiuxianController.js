@@ -1,12 +1,12 @@
-import fs from 'node:fs'
 import { rm, cp } from 'fs/promises'
 import path from 'path'
-import { readdir, unlink } from 'node:fs/promises'
+import { unlink } from 'node:fs/promises'
 
 import Redis from '#Redis'
 import Config from '#Config'
 import { getBearerToken, isTokenValid } from '../../lib/panelAuth.js'
 import { backupKeys, restoreKeys } from '../../scripts/backup.js'
+import { listBackupFiles, resolveBackupFile, safeBackupName } from '../../scripts/backupFiles.js'
 import { Version } from '../../model/Config/Version.js'
 import {
   buildDailyTrend,
@@ -643,6 +643,8 @@ export const handleBackup = async (req, res) => {
     if (action === 'delete') {
       return await deleteBackup(req, res)
     }
+
+    return res.json({ success: false, message: '未知的备份操作' })
   } catch (error) {
     res.json({
       success: false,
@@ -651,14 +653,19 @@ export const handleBackup = async (req, res) => {
   }
 }
 
+const BACKUP_PATTERN = 'Mozu:xiuxian:*'
+
+function getBackupDir() {
+  return path.join(Version.Plugin_Path, 'backup', 'xiuxian')
+}
+
 const getBackupList = async (req, res) => {
   try {
-    const backupDir = path.join(Version.Plugin_Path, 'backup', 'xiuxian')
-    const files = (await readdir(backupDir)).filter((item) => item.endsWith('.json'))
+    const backups = await listBackupFiles(getBackupDir())
     res.json({
       success: true,
       data: {
-        backups: files
+        backups
       }
     })
   } catch (error) {
@@ -669,16 +676,15 @@ const getBackupList = async (req, res) => {
 const restoreBackup = async (req, res) => {
   try {
     const { filename } = req.query
-    const safeFile = path.basename(String(filename))
-    const filePath = path.join(Version.Plugin_Path, 'backup', 'xiuxian', safeFile + '.json')
-    if (!fs.existsSync(filePath)) {
+    const target = resolveBackupFile(getBackupDir(), filename)
+    if (!target) {
       return res.json({ success: false, message: '备份文件不存在' })
     }
-    await restoreKeys(filePath, {
+    const restored = await restoreKeys(target.path, {
       purge: true,
-      pattern: 'Mozu:xiuxian:*'
+      pattern: BACKUP_PATTERN
     })
-    res.json({ success: true })
+    res.json({ success: true, data: { filename: target.name, restored } })
   } catch (error) {
     res.json({ success: false, message: error.message })
   }
@@ -687,10 +693,13 @@ const restoreBackup = async (req, res) => {
 const Backup = async (req, res) => {
   try {
     const { filename } = req.query
-    const fileName = safeBackupName(filename, formatTime(Date.now()) + '.json')
-    const filePath = path.join(Version.Plugin_Path, 'backup', 'xiuxian', fileName)
-    await backupKeys('Mozu:xiuxian:*', filePath)
-    res.json({ success: true, data: { filename: fileName.replace(/\.json$/, '') } })
+    const fileName = safeBackupName(filename, formatTime(Date.now()) + '.mzb')
+    const filePath = path.join(getBackupDir(), fileName)
+    const result = await backupKeys(BACKUP_PATTERN, filePath)
+    if (typeof result !== 'number') {
+      return res.json({ success: false, message: '备份失败，请查看后台日志' })
+    }
+    res.json({ success: true, data: { filename: fileName, count: result } })
   } catch (error) {
     res.json({ success: false, message: error.message })
   }
@@ -702,18 +711,10 @@ const deleteBackup = async (req, res) => {
     if (!Array.isArray(files) || files.length === 0) {
       return res.json({ success: false, message: '请指定要删除的备份文件' })
     }
-    const backupDir = path.join(Version.Plugin_Path, 'backup', 'xiuxian')
-    const removeFiles = files
-      .map((file) => {
-        const safeFile = path.basename(String(file))
-        if (!safeFile || safeFile === '.' || safeFile === '..') {
-          return null
-        }
-        return path.join(backupDir, safeFile + '.json')
-      })
-      .filter((file) => file !== null)
-    await Promise.allSettled(removeFiles.map((file) => unlink(file)))
-    res.json({ success: true })
+    const backupDir = getBackupDir()
+    const targets = files.map((file) => resolveBackupFile(backupDir, file)).filter((target) => target !== null)
+    await Promise.allSettled(targets.map((target) => unlink(target.path)))
+    res.json({ success: true, data: { removed: targets.map((target) => target.name) } })
   } catch (error) {
     res.json({ success: false, message: error.message })
   }
@@ -760,13 +761,4 @@ function formatTime(timestamp) {
   const m = String(d.getMinutes()).padStart(2, '0')
 
   return `${year}-${month}-${day}_${h}-${m}`
-}
-
-function safeBackupName(name, fallback) {
-  const base = path
-    .basename(String(name ?? '').trim())
-    .replace(/[:*?"<>|\\/\u0000-\u001f]/g, '-')
-    .replace(/[. ]+$/, '')
-  if (!base) return fallback
-  return base.endsWith('.json') ? base : base + '.json'
 }

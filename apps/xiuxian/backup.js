@@ -1,12 +1,13 @@
-import fs from 'node:fs'
 import path from 'path'
-import { readdir, unlink } from 'node:fs/promises'
 
 import Config from '#Config'
 import { mqqapi } from '../../lib/protocol.js'
 import { backupKeys, restoreKeys } from '../../scripts/backup.js'
+import { listBackupFiles, pruneBackupFiles, resolveBackupFile, safeBackupName } from '../../scripts/backupFiles.js'
 import { Version } from '../../model/Config/Version.js'
 import { Button } from '../../model/xiuxian/index.js'
+
+const BACKUP_PATTERN = 'Mozu:xiuxian:*'
 
 export class MozuXiuxianBackup extends plugin {
   constructor() {
@@ -37,87 +38,78 @@ export class MozuXiuxianBackup extends plugin {
     } else if (Config.xiuxian.setting.group === 2) {
       if (!Config.xiuxian.setting.whiteGroup.includes(this.e.group_id)) return false
     }
+    const backupDir = path.join(Version.Plugin_Path, 'backup', 'xiuxian')
     const match = this.e.msg.match(/#?(?:魔族陌)?修仙备份(?:还原)?(.*)$/)
     const raw = match?.[1]?.trim()
+
     if (this.e.msg.includes('还原')) {
-      const fileName = raw ? safeBackupName(raw) : '.json'
-      const filePath = path.join(Version.Plugin_Path, 'backup', 'xiuxian', fileName)
-      if (fs.existsSync(filePath)) {
-        const result = await restoreKeys(filePath, {
+      const target = raw ? resolveBackupFile(backupDir, raw) : null
+      if (target) {
+        const result = await restoreKeys(target.path, {
           purge: true,
-          pattern: 'Mozu:xiuxian:*'
+          pattern: BACKUP_PATTERN
         })
         const message = [
           '<@' + this.e.user_id.replace(`${this.e.self_id}:`, '') + '>',
           '***',
           '**修仙备份还原成功**',
           '>还原' + (typeof result === 'number' ? result + '个键' : '失败，请查看后台日志'),
-          '来自文件' + path.join(Version.Plugin_Name, 'backup', 'xiuxian', fileName),
+          '来自文件' + path.join(Version.Plugin_Name, 'backup', 'xiuxian', target.name),
           '***'
         ].join('\n')
         this.e.reply([message, Button.backup])
-      } else {
-        const backupDir = path.join(Version.Plugin_Path, 'backup', 'xiuxian')
-        const files = (await readdir(backupDir)).filter((item) => item.endsWith('.json'))
-        const backupItems = await Promise.all(
-          files.map(async (item) => {
-            return item + '\n' + (await mqqapi.command('[点击还原]', '修仙备份还原' + item, true))
-          })
-        )
-        const message = [
-          '<@' + this.e.user_id.replace(`${this.e.self_id}:`, '') + '>',
-          '***',
-          ...(fileName !== '.json' ? ['**文件不存在**', '>请确认文件是否存在', '***'] : []),
-          '**还原备份文件**',
-          '>**' +
-            backupItems
-              .reverse()
-              .slice(0, parseInt(Config.xiuxian.setting.maxBackupFile, 10) || 10)
-              .join('**\n>**') +
-            '**',
-          '***'
-        ].join('\n')
-        this.e.reply([message, Button.backup])
+        return true
       }
-    } else {
-      const fileTime = formatTime(Date.now())
-      const fileName = raw ? safeBackupName(raw) : fileTime + '.json'
-      const filePath = path.join(Version.Plugin_Path, 'backup', 'xiuxian', fileName)
-      const result = await backupKeys('Mozu:xiuxian:*', filePath)
+
+      const files = await listBackupFiles(backupDir)
+      const maxBackupFile = parseInt(Config.xiuxian.setting.maxBackupFile, 10) || 10
+      const visibleFiles = maxBackupFile > 0 ? files.slice(-maxBackupFile).reverse() : files.slice().reverse()
+      const backupItems = await Promise.all(
+        visibleFiles.map(async (item) => {
+          return item + '\n' + (await mqqapi.command('[点击还原]', '修仙备份还原' + item, true))
+        })
+      )
       const message = [
         '<@' + this.e.user_id.replace(`${this.e.self_id}:`, '') + '>',
         '***',
-        '**修仙备份成功**',
-        '>备份' + (typeof result === 'number' ? result + '个键到：' : '失败，请查看后台日志：'),
-        path.join(Version.Plugin_Name, 'backup', 'xiuxian', fileName),
+        ...(raw ? ['**文件不存在**', '>请确认文件是否存在', '***'] : []),
+        '**还原备份文件**',
+        visibleFiles.length > 0 ? '>**' + backupItems.join('**\n>**') + '**' : '>暂无备份文件',
         '***'
       ].join('\n')
       this.e.reply([message, Button.backup])
-      if (Config.xiuxian.setting.maxBackupFile > 0) {
-        const backupDir = path.join(Version.Plugin_Path, 'backup', 'xiuxian')
-        const files = (await readdir(backupDir)).filter((item) => item.endsWith('.json')).reverse()
-        const removeFiles = files.splice(parseInt(Config.xiuxian.setting.maxBackupFile, 10) || 10, files.length)
-        for (let file of removeFiles) {
-          unlink(path.join(backupDir, file))
-        }
-      }
+      return true
+    }
+
+    const fileName = safeBackupName(raw, formatTime(Date.now()) + '.mzb')
+    const filePath = path.join(backupDir, fileName)
+    const result = await backupKeys(BACKUP_PATTERN, filePath)
+    const message = [
+      '<@' + this.e.user_id.replace(`${this.e.self_id}:`, '') + '>',
+      '***',
+      '**修仙备份成功**',
+      '>备份' + (typeof result === 'number' ? result + '个键到：' : '失败，请查看后台日志：'),
+      path.join(Version.Plugin_Name, 'backup', 'xiuxian', fileName),
+      '***'
+    ].join('\n')
+    this.e.reply([message, Button.backup])
+
+    if (Config.xiuxian.setting.maxBackupFile > 0) {
+      await pruneBackupFiles(backupDir, Config.xiuxian.setting.maxBackupFile)
     }
     return true
   }
 
   async cronBackup() {
-    const fileTime = formatTime(Date.now())
-    const fileName = fileTime + '.json'
-    const filePath = path.join(Version.Plugin_Path, 'backup', 'xiuxian', fileName)
-    const result = await backupKeys('Mozu:xiuxian:*', filePath)
+    const backupDir = path.join(Version.Plugin_Path, 'backup', 'xiuxian')
+    const fileName = formatTime(Date.now()) + '.mzb'
+    const filePath = path.join(backupDir, fileName)
+    const result = await backupKeys(BACKUP_PATTERN, filePath)
+
     if (Config.xiuxian.setting.maxBackupFile > 0) {
-      const backupDir = path.join(Version.Plugin_Path, 'backup', 'xiuxian')
-      const files = (await readdir(backupDir)).filter((item) => item.endsWith('.json')).reverse()
-      const removeFiles = files.splice(parseInt(Config.xiuxian.setting.maxBackupFile, 10) || 10, files.length)
-      for (let file of removeFiles) {
-        unlink(path.join(backupDir, file))
-      }
+      await pruneBackupFiles(backupDir, Config.xiuxian.setting.maxBackupFile)
     }
+
     logger.info('[魔族陌修仙] 定时备份成功')
     logger.info(
       '[魔族陌修仙] 备份' +
@@ -144,12 +136,4 @@ function formatTime(timestamp) {
   const m = String(d.getMinutes()).padStart(2, '0')
 
   return `${year}-${month}-${day}_${h}-${m}`
-}
-
-function safeBackupName(name) {
-  const base = path
-    .basename(String(name ?? '').trim())
-    .replace(/[:*?"<>|\\/\u0000-\u001f]/g, '-')
-    .replace(/[. ]+$/, '')
-  return base.endsWith('.json') ? base : base + '.json'
 }
