@@ -1,16 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import {
-  MzbError,
-  MZB_EXT,
-  buildMzbBuffer,
-  decodeRecords,
-  isMzbBuffer,
-  readHeader,
-  readTrailer,
-  verifyChecksum
-} from './mzb.js'
+import { MzbError, MZB_EXT, buildMzbBuffer, decodeRecords, isMzbBuffer, openMzbBuffer } from './mzb.js'
 
 const USAGE = `用法：node scripts/backup-tool.js <命令> [参数]
 
@@ -92,15 +83,12 @@ function readBackupFile(filePath) {
     }
   }
 
-  const header = readHeader(buffer)
-  const trailer = readTrailer(buffer)
-  verifyChecksum(buffer, header, trailer)
-
-  const records = Array.from(decodeRecords(buffer, header))
+  const { header, trailer, payload, checksum } = openMzbBuffer(buffer)
+  const records = Array.from(decodeRecords(payload))
   if (records.length !== trailer.recordCount) {
     throw new MzbError(`记录数与文件尾声明不一致 备份文件可能已损坏`)
   }
-  return { format: 'mzb', buffer, header, trailer, records }
+  return { format: 'mzb', buffer, header, trailer, checksum, records }
 }
 
 function describeTypes(records) {
@@ -139,10 +127,11 @@ function commandInspect(args) {
     return
   }
 
-  const checksum = verifyChecksum(info.buffer, info.header, info.trailer)
+  const checksum = info.checksum
   console.log(`文件：${filePath}`)
   console.log(`格式：MZB v${info.header.version}（自定义二进制）`)
   console.log(`创建时间：${formatTime(info.header.createdAt)}`)
+  console.log(`混淆：${info.header.obfuscated ? '已启用（XOR 流，随机 nonce）' : '未启用'}`)
   console.log(`记录数：${info.records.length}（文件尾声明 ${info.trailer.recordCount}）`)
   console.log(
     `大小：${formatSize(info.buffer.length)}（payload ${formatSize(info.header.payloadEnd - info.header.payloadStart)}）`
@@ -167,18 +156,19 @@ function commandVerify(args) {
     return
   }
 
-  const header = readHeader(buffer)
-  const trailer = readTrailer(buffer)
-  verifyChecksum(buffer, header, trailer)
+  const { header, trailer, payload } = openMzbBuffer(buffer)
 
   let recordCount = 0
-  for (const _record of decodeRecords(buffer, header)) recordCount += 1
+  for (const _record of decodeRecords(payload)) recordCount += 1
   if (recordCount !== trailer.recordCount) {
     throw new MzbError(
       `记录数与文件尾声明不一致（实际 ${recordCount}，文件记录 ${trailer.recordCount}），备份文件可能已损坏`
     )
   }
-  console.log(`✓ ${path.basename(filePath)}：MZB v${header.version}，${recordCount} 条记录，CRC32 校验通过`)
+  console.log(
+    `✓ ${path.basename(filePath)}：MZB v${header.version}，${recordCount} 条记录，CRC32 校验通过` +
+      (header.obfuscated ? '，混淆数据解混淆正常' : '')
+  )
 }
 
 function commandDump(args) {
@@ -211,10 +201,10 @@ function commandPack(args) {
   fs.mkdirSync(path.dirname(target), { recursive: true })
   fs.writeFileSync(target, buffer)
 
-  const header = readHeader(buffer)
-  const trailer = readTrailer(buffer)
-  verifyChecksum(buffer, header, trailer)
-  console.log(`✓ 已打包 ${records.length} 条记录到 ${target}（${formatSize(buffer.length)}）`)
+  const { header } = openMzbBuffer(buffer)
+  console.log(
+    `✓ 已打包 ${records.length} 条记录到 ${target}（${formatSize(buffer.length)}${header.obfuscated ? '，已混淆' : ''}）`
+  )
 }
 
 function commandConvert(args) {

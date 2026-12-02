@@ -99,7 +99,7 @@ pnpm install
 - **修仙 / 群管 / 天选没反应？** 仅支持 QQBot 适配器；检查对应 `enable`，修仙还要看群黑白名单
 - **面版打不开？** 检查 `11451` 端口、防火墙和启动日志；未设置密码时会提示「未设置密码」
 - **更新后报错？** 进入插件目录重新执行 `pnpm install`
-- **修仙数据备份？** `#修仙备份`（主人，QQBot）或面版「备份」，文件在 `backup/xiuxian/`；新备份为 `.mzb` 二进制格式，旧版 `.json` 备份仍可直接还原
+- **修仙数据备份？** `#修仙备份`（主人，QQBot）或面版「备份」 文件在 `backup/xiuxian/` 新备份为 `.mzb` 二进制格式 旧版 `.json` 备份仍可直接还原
 - **备份文件怎么查看 / 转换？** `pnpm backup:tool inspect|dump|pack|convert`，例如 `pnpm backup:tool inspect backup/xiuxian/2026-01-01_00-00.mzb`、`pnpm backup:tool convert backup/xiuxian`
 
 更多内容（配置字段、开发、排错）见 [文档站](https://mozumiao.com/guide/)。

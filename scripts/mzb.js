@@ -1,3 +1,42 @@
+/**
+ * MZB（Mozu Backup）—— 备份文件自定义二进制格式
+ *
+ * 文件布局（整数均为小端 little-endian）：
+ *
+ *   Header 24 字节
+ *     0   6  magic        "MOZUBK"
+ *     6   2  version      u16，当前为 1
+ *     8   2  flags        u16，bit0 = 带 CRC32，bit1 = payload 已混淆
+ *    10   8  createdAt    f64，毫秒时间戳
+ *    18   6  nonce        混淆盐（未混淆时为 0）
+ *
+ *   Payload：记录依次排列，无分隔符（flags bit1 为 1 时整段经 XOR 流混淆）
+ *     varuint keyLen | key(UTF-8)
+ *     u8      type       1=string 2=hash 3=list 4=set 5=zset
+ *     u8      hasTtl     1=有 TTL，0=永久
+ *     u32     ttl        仅 hasTtl=1 时存在，单位秒
+ *     value（按 type 编码）
+ *       string : varuint len | 内容(UTF-8)
+ *       hash   : varuint count | count × (varuint 字段长 | 字段 | varuint 值长 | 值)
+ *       list   : varuint count | count × (varuint 成员长 | 成员)
+ *       set    : 同 list
+ *       zset   : varuint count | count × (varuint 成员长 | 成员 | varuint 分值长 | 分值)
+ *
+ *   Trailer 16 字节
+ *     0   4  payloadCrc32   u32，payload 的 CRC32（按解混淆后的明文计算）
+ *     4   4  recordCount    u32，记录条数
+ *     8   8  endMagic       "MZEND\0\0\0"
+ *
+ * 变长无符号整数（varuint）采用 LEB128 编码，最多 8 字节。
+ *
+ * 混淆（obfuscation）：只用于避免备份文件被 strings / 文本编辑器直接读懂，不是加密。
+ * 每个文件写入随机 6 字节 nonce，用 xorshift32 生成密钥流对 payload 逐字节 XOR；
+ * 种子由 nonce 与固定常量混合得到，算法就是本文件源码，不能用于保密。
+ * 未混淆的文件（flags bit1 为 0）仍按明文读取，保证旧备份兼容。
+ *
+ * 本模块只依赖 node:fs / node:stream / node:crypto，不连接 Redis，可被脚本工具单独复用。
+ */
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import { open } from 'node:fs/promises'
 import { Writable } from 'node:stream'
@@ -9,8 +48,12 @@ const FORMAT_VERSION = 1
 const HEADER_SIZE = 24
 const TRAILER_SIZE = 16
 const FLAG_CRC32 = 1
+const FLAG_OBFUSCATED = 2
+const NONCE_OFFSET = 18
+const NONCE_SIZE = 6
 const MAX_UINT32 = 0xffffffff
 const MAX_VARUINT = Number.MAX_SAFE_INTEGER
+const OBFUSCATION_SEED = 'Mozu-Plugin/MZB/v1'
 
 const TYPE_TO_TAG = { string: 1, hash: 2, list: 3, set: 4, zset: 5 }
 const TAG_TO_TYPE = ['', 'string', 'hash', 'list', 'set', 'zset']
@@ -58,6 +101,50 @@ class Crc32 {
 
 function crc32(buffer) {
   return new Crc32().update(buffer).digest()
+}
+
+/* ------------------------------- 混淆（XOR 流） ------------------------------ */
+
+function fnv1a(bytes, seed = 0x811c9dc5) {
+  let hash = seed >>> 0
+  for (let index = 0; index < bytes.length; index += 1) {
+    hash ^= bytes[index]
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash >>> 0
+}
+
+/**
+ * XOR 密钥流：xorshift32 生成器，种子由 nonce 与固定常量混合
+ * 仅用于混淆，不具备密码学安全性
+ */
+class Obfuscator {
+  constructor(nonce) {
+    const seed = fnv1a(Buffer.concat([Buffer.from(OBFUSCATION_SEED, 'utf8'), Buffer.from(nonce ?? [])]))
+    this.state = seed || 0x9e3779b9
+    this.offset = 0
+    this.stream = 0
+  }
+
+  _step() {
+    let state = this.state
+    state ^= state << 13
+    state >>>= 0
+    state ^= state >>> 17
+    state ^= state << 5
+    state >>>= 0
+    this.state = state || 0x6d2b79f5
+    return this.state
+  }
+
+  update(buffer) {
+    for (let index = 0; index < buffer.length; index += 1) {
+      if ((this.offset & 3) === 0) this.stream = this._step()
+      buffer[index] ^= (this.stream >>> ((this.offset & 3) * 8)) & 0xff
+      this.offset += 1
+    }
+    return buffer
+  }
 }
 
 /* ---------------------------------- 编码 ---------------------------------- */
@@ -152,11 +239,18 @@ class ByteWriter {
   }
 }
 
-function createHeader(createdAt = Date.now()) {
+function createHeader(createdAt = Date.now(), nonce = null) {
   const header = Buffer.alloc(HEADER_SIZE)
   MAGIC.copy(header, 0)
   header.writeUInt16LE(FORMAT_VERSION, 6)
-  header.writeUInt16LE(FLAG_CRC32, 8)
+
+  let flags = FLAG_CRC32
+  if (nonce) {
+    flags |= FLAG_OBFUSCATED
+    Buffer.from(nonce).copy(header, NONCE_OFFSET, 0, NONCE_SIZE)
+  }
+  header.writeUInt16LE(flags, 8)
+
   const time = Number(createdAt)
   header.writeDoubleLE(Number.isFinite(time) ? time : Date.now(), 10)
   return header
@@ -302,10 +396,13 @@ function readHeader(buffer) {
   if (version !== FORMAT_VERSION) throw new MzbError(`不支持的备份格式版本：${version}（当前支持 ${FORMAT_VERSION}）`)
 
   const flags = buffer.readUInt16LE(8)
+  const obfuscated = (flags & FLAG_OBFUSCATED) !== 0
   return {
     version,
     flags,
     hasChecksum: (flags & FLAG_CRC32) !== 0,
+    obfuscated,
+    nonce: obfuscated ? Buffer.from(buffer.subarray(NONCE_OFFSET, NONCE_OFFSET + NONCE_SIZE)) : null,
     createdAt: buffer.readDoubleLE(10),
     headerSize: HEADER_SIZE,
     trailerSize: TRAILER_SIZE,
@@ -326,15 +423,39 @@ function readTrailer(buffer) {
   }
 }
 
-function verifyChecksum(buffer, header, trailer) {
-  if (!header.hasChecksum) return null
-  const actual = crc32(buffer.subarray(header.payloadStart, header.payloadEnd))
+/**
+ * 取出去混淆后的 payload 明文
+ * @param {Buffer} buffer 备份文件内容
+ * @param {ReturnType<typeof readHeader>} header 已解析的文件头
+ * @returns {Buffer} payload 明文（未混淆时是原 buffer 的视图）
+ */
+function payloadPlaintext(buffer, header) {
+  const payload = buffer.subarray(header.payloadStart, header.payloadEnd)
+  if (!header.obfuscated) return payload
+  return new Obfuscator(header.nonce).update(Buffer.from(payload))
+}
+
+function verifyChecksum(payload, trailer) {
+  const actual = crc32(payload)
   if (actual !== trailer.payloadCrc32) {
     const expectedText = trailer.payloadCrc32.toString(16).padStart(8, '0')
     const actualText = actual.toString(16).padStart(8, '0')
     throw new MzbError(`CRC32 校验失败（文件记录 0x${expectedText}，实际 0x${actualText}），备份文件可能已损坏`)
   }
   return actual
+}
+
+/**
+ * 解析并校验备份文件
+ * @param {Buffer} buffer 备份文件内容
+ * @returns {{header: object, trailer: object, payload: Buffer, checksum: number|null}} 解析结果
+ */
+function openMzbBuffer(buffer) {
+  const header = readHeader(buffer)
+  const trailer = readTrailer(buffer)
+  const payload = payloadPlaintext(buffer, header)
+  const checksum = header.hasChecksum ? verifyChecksum(payload, trailer) : null
+  return { header, trailer, payload, checksum }
 }
 
 function isMzbBuffer(buffer) {
@@ -374,11 +495,10 @@ function readValue(reader, type) {
 
 /**
  * 逐条解码 payload 中的记录
- * @param {Buffer} buffer 备份文件内容
- * @param {ReturnType<typeof readHeader>} [header] 已解析的文件头
+ * @param {Buffer} payload 已解混淆的 payload 明文
  */
-function* decodeRecords(buffer, header = readHeader(buffer)) {
-  const reader = new ByteReader(buffer, header.payloadStart, header.payloadEnd)
+function* decodeRecords(payload) {
+  const reader = new ByteReader(payload)
   while (reader.offset < reader.limit) {
     const key = reader.string()
     const tag = reader.u8()
@@ -399,34 +519,34 @@ function* decodeRecords(buffer, header = readHeader(buffer)) {
  * @param {string} filePath 文件路径
  */
 function readMzbFile(filePath) {
-  const buffer = fs.readFileSync(filePath)
-  const header = readHeader(buffer)
-  const trailer = readTrailer(buffer)
-  verifyChecksum(buffer, header, trailer)
+  const { header, trailer, payload, checksum } = openMzbBuffer(fs.readFileSync(filePath))
 
-  const records = Array.from(decodeRecords(buffer, header))
+  const records = Array.from(decodeRecords(payload))
   if (records.length !== trailer.recordCount) {
     throw new MzbError(
       `记录数与文件尾声明不一致（实际 ${records.length}，文件记录 ${trailer.recordCount}），备份文件可能已损坏`
     )
   }
-  return { header, trailer, records }
+  return { header, trailer, records, checksum }
 }
 
 /**
  * 在内存中构建完整的 .mzb 文件内容
  * @param {Iterable<object>} records 备份记录
- * @param {{createdAt?: number}} [options] 选项
+ * @param {{createdAt?: number, obfuscate?: boolean, nonce?: Buffer|number[]}} [options] 选项
  */
-function buildMzbBuffer(records, { createdAt = Date.now() } = {}) {
-  const chunks = [createHeader(createdAt)]
+function buildMzbBuffer(records, { createdAt = Date.now(), obfuscate = true, nonce = null } = {}) {
+  const salt = obfuscate ? (nonce ? Buffer.from(nonce) : randomBytes(NONCE_SIZE)) : null
+  const chunks = [createHeader(createdAt, salt)]
   const checksum = new Crc32()
+  const obfuscator = salt ? new Obfuscator(salt) : null
   let recordCount = 0
 
   for (const record of records) {
     if (recordCount >= MAX_UINT32) throw new MzbError('备份记录数超出格式上限')
     const chunk = encodeRecord(record)
     checksum.update(chunk)
+    if (obfuscator) obfuscator.update(chunk)
     chunks.push(chunk)
     recordCount += 1
   }
@@ -451,6 +571,9 @@ class MzbFileWritable extends Writable {
     super({ objectMode: true })
     this.filePath = filePath
     this.createdAt = options.createdAt ?? Date.now()
+    this.nonce =
+      options.obfuscate === false ? null : options.nonce ? Buffer.from(options.nonce) : randomBytes(NONCE_SIZE)
+    this.obfuscator = this.nonce ? new Obfuscator(this.nonce) : null
     this.handle = null
     this.checksum = new Crc32()
     this.totalExported = 0
@@ -464,7 +587,7 @@ class MzbFileWritable extends Writable {
 
   async _open() {
     this.handle = await open(this.filePath, 'w')
-    await writeFully(this.handle, createHeader(this.createdAt))
+    await writeFully(this.handle, createHeader(this.createdAt, this.nonce))
   }
 
   _write(record, _encoding, callback) {
@@ -475,8 +598,10 @@ class MzbFileWritable extends Writable {
 
   async _writeRecord(record) {
     const chunk = encodeRecord(record)
-    await writeFully(this.handle, chunk)
+    // CRC 按明文计算，再混淆后落盘
     this.checksum.update(chunk)
+    if (this.obfuscator) this.obfuscator.update(chunk)
+    await writeFully(this.handle, chunk)
     this.totalExported += 1
   }
 
@@ -518,6 +643,8 @@ export {
   encodeRecord,
   isMzbBuffer,
   isSupportedType,
+  openMzbBuffer,
+  payloadPlaintext,
   readHeader,
   readMzbFile,
   readTrailer,

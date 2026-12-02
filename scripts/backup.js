@@ -3,16 +3,7 @@ import path from 'node:path'
 
 import Redis from '#Redis'
 
-import {
-  MzbError,
-  MzbFileWritable,
-  decodeRecords,
-  isMzbBuffer,
-  isSupportedType,
-  readHeader,
-  readTrailer,
-  verifyChecksum
-} from './mzb.js'
+import { MzbError, MzbFileWritable, decodeRecords, isMzbBuffer, isSupportedType, openMzbBuffer } from './mzb.js'
 
 const MOZU_PREFIX = 'Mozu:'
 const BATCH_SIZE = 100
@@ -161,13 +152,11 @@ async function restoreKeys(backupFile, options = {}) {
 }
 
 async function restoreMzbBuffer(buffer, { purge, pattern }) {
-  const header = readHeader(buffer)
-  const trailer = readTrailer(buffer)
-  verifyChecksum(buffer, header, trailer)
+  const { trailer, payload } = openMzbBuffer(buffer)
 
   const backupKeySet = new Set()
   let recordCount = 0
-  for (const record of decodeRecords(buffer, header)) {
+  for (const record of decodeRecords(payload)) {
     if (!isMozuKey(record.key)) {
       logger.warn(`restoreKeys: 备份文件中存在非法 key "${record.key}"，必须以 "${MOZU_PREFIX}" 开头`)
       return null
@@ -177,14 +166,12 @@ async function restoreMzbBuffer(buffer, { purge, pattern }) {
   }
 
   if (recordCount !== trailer.recordCount) {
-    throw new MzbError(
-      `记录数与文件尾声明不一致（实际 ${recordCount}，文件记录 ${trailer.recordCount}），备份文件可能已损坏`
-    )
+    throw new MzbError(`记录数与文件尾声明不一致 备份文件可能已损坏`)
   }
 
   if (purge) await purgeMissingKeys(backupKeySet, pattern)
 
-  return await writeRecords(decodeRecords(buffer, header))
+  return await writeRecords(decodeRecords(payload))
 }
 
 async function restoreJsonBuffer(buffer, { purge, pattern }) {
