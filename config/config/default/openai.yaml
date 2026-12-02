@@ -2,7 +2,7 @@
 baseURL: "https://api.deepseek.com"
 
 # OpenAI的模型
-model: "deepseek-v4-flash"
+model: "deepseek-flash"
 
 # OpenAI的密钥
 apiKey: "sk-***"
