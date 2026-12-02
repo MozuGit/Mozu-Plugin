@@ -5,7 +5,7 @@ export default [
   },
   {
     field: 'groupAdmin.setting.enable',
-    label: '启用群管',
+    label: '启用官机群管',
     bottomHelpMessage: '启用官机（QQBot）群管',
     component: 'Switch'
   },
