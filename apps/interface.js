@@ -19,7 +19,7 @@ export class MozuInterface extends plugin {
   constructor() {
     super({
       name: 'MozuInterface',
-      dsc: '测试接口',
+      dsc: '魔族陌:调试接口',
       priority: -Infinity
     })
   }
