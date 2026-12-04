@@ -1,5 +1,6 @@
 import _ from 'lodash'
 
+import Redis from '#Redis'
 import Config from '#Config'
 
 import { mqqapi } from '../../lib/protocol.js'
@@ -67,6 +68,10 @@ export class MozuGroupAdmin extends plugin {
         {
           reg: '^#?撤回(\\d+)?$',
           fnc: 'recallMsg'
+        },
+        {
+          reg: '^#?(取消)?针对撤回$',
+          fnc: 'recallSbMsg'
         },
         {
           reg: Autisticreg,
@@ -222,6 +227,55 @@ export class MozuGroupAdmin extends plugin {
       await Ga.recallMsg([message_id, this.e.message_id])
     }
     return true
+  }
+
+  async recallSbMsg(e) {
+    if (!['QQBot'].includes(e?.bot?.adapter?.name) || !Config.groupAdmin.setting.enable || !this.e.group) return false
+    if (!common.checkPermission(e, 'admin', 'admin')) return true
+    const ids = [...(e.raw?.content || '').matchAll(/<@!?([^>\s]+)>/g)].map((m) => m[1])
+    const ats = e.mentions?.length
+      ? e.mentions.filter((member) => member.member_role === 'member')
+      : ids.map((member_openid) => ({ member_openid }))
+    if (!ats.length) return this.e.reply('未找到群成员对象')
+    if (e.msg.includes('取消')) {
+      await Redis.srem(
+        `Mozu:groupAdmin:${this.e.group_id}:recallSbMsg`,
+        ats.map((at) => at.member_openid)
+      )
+      this.e.reply(
+        segment.markdown(
+          [
+            '**已取消针对撤回**',
+            '>群员撤回消息将不会被自动撤回',
+            '***',
+            '**当前针对撤回列表**',
+            ...(await Redis.smembers(`Mozu:groupAdmin:${this.e.group_id}:recallSbMsg`)).map(
+              (openid) => '>群员：**' + openid + '**'
+            ),
+            '***'
+          ].join('\n')
+        )
+      )
+    } else {
+      await Redis.sadd(
+        `Mozu:groupAdmin:${this.e.group_id}:recallSbMsg`,
+        ats.map((at) => at.member_openid)
+      )
+      this.e.reply(
+        segment.markdown(
+          [
+            '**已开启针对撤回**',
+            '>群员撤回消息将会被自动撤回',
+            '***',
+            '**当前针对撤回列表**',
+            ...(await Redis.smembers(`Mozu:groupAdmin:${this.e.group_id}:recallSbMsg`)).map(
+              (openid) => '>群员：**' + openid + '**'
+            ),
+            '***'
+          ].join('\n')
+        )
+      )
+    }
   }
 
   async Autistic(e) {

@@ -250,7 +250,7 @@ export default class QQBotApi {
         let recalled = false
         for (let retry = 0; retry <= maxRetries; retry++) {
           try {
-            await this.bot.sdk.request.delete(`/v2/groups/${this.group_id}/messages/${id}`)
+            this.bot.sdk.request.delete(`/v2/groups/${this.group_id}/messages/${id}`)
             recalled = true
             break
           } catch (err) {
@@ -264,9 +264,7 @@ export default class QQBotApi {
         }
         if (!recalled) failedIds.push(id)
       }
-      if (batchStart + batchSize < ids.length) {
-        await Bot.sleep(1000)
-      }
+      await Bot.sleep(10)
     }
     return failedIds.length === 0
   }
