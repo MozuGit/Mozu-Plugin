@@ -567,8 +567,7 @@ const updateChart = (data) => {
         color: text,
         fontFamily
       },
-      extraCssText:
-        'backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 12px; box-shadow: 0 12px 32px rgba(39, 52, 105, 0.18);'
+      extraCssText: 'border-radius: 12px; box-shadow: var(--lg-shadow-strong);'
     },
     grid: canScroll
       ? { left: 18, right: 18, top: axisTop, bottom: axisBottom }

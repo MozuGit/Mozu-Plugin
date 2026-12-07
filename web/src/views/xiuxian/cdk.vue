@@ -1163,8 +1163,8 @@ onMounted(() => {
 }
 
 .cdk-mobile-card.selected-card {
-  border-color: #1677ff;
-  background-color: #f0f7ff;
+  border-color: var(--lg-brand);
+  background-color: rgba(var(--lg-aurora-violet), 0.08);
 }
 
 .mobile-card-header {
@@ -1173,13 +1173,13 @@ onMounted(() => {
   gap: 8px;
   margin-bottom: 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--lg-line);
 }
 
 .mobile-cdk-name {
   font-size: 16px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--lg-text);
   flex: 1;
 }
 
@@ -1196,7 +1196,7 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--lg-line);
 }
 
 .mobile-delete-list {
@@ -1222,13 +1222,13 @@ onMounted(() => {
 
 .delete-label {
   font-weight: 500;
-  color: #666;
+  color: var(--lg-text-secondary);
   min-width: 80px;
   flex-shrink: 0;
 }
 
 .delete-value {
-  color: #1a1a1a;
+  color: var(--lg-text);
   word-break: break-all;
 }
 
@@ -1364,16 +1364,14 @@ onMounted(() => {
 :deep(.ant-table-tbody > tr > td:last-child) {
   position: sticky;
   right: 0;
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(var(--lg-blur-soft));
-  backdrop-filter: blur(var(--lg-blur-soft));
+  background: var(--lg-surface-strong);
   z-index: 2;
-  box-shadow: -2px 0 12px rgba(39, 52, 105, 0.08);
+  box-shadow: -2px 0 12px rgba(0, 0, 0, 0.05);
 }
 
 :deep(.ant-table-thead > tr > th:last-child) {
   z-index: 3;
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--lg-surface-weak);
 }
 
 :deep(.ant-table-tbody > tr:hover > td:last-child) {

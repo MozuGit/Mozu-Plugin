@@ -1,70 +1,142 @@
 import { computed, reactive, watch } from 'vue'
 
-// 面板外观偏好：主题极光、强调色、背景与界面质感
+// 面板外观偏好：主题配色、强调色、圆角与动效
 
 const STORAGE_KEY = 'mozu:panel:appearance:v1'
-const STATE_VERSION = 2
+const STATE_VERSION = 4
 
 export const THEME_PRESETS = [
   {
-    id: 'aurora',
-    name: '极光',
-    dots: ['#22d3ee', '#8b5cf6', '#ec4899'],
-    colors: {
-      cyan: '34, 211, 238',
-      blue: '99, 102, 241',
-      violet: '139, 92, 246',
-      pink: '236, 72, 153',
-      mint: '45, 212, 191'
-    }
+    id: 'brand',
+    name: '启明',
+    description: '启明 · 明亮浅色',
+    mode: 'light',
+    swatches: ['#FFFFFF', '#F5F7FA', '#2F80ED', '#F2994A'],
+    tokens: {
+      '--lg-bg': '#FFFFFF',
+      '--lg-surface': '#F5F7FA',
+      '--lg-surface-strong': '#FFFFFF',
+      '--lg-surface-weak': '#FFFFFF',
+      '--lg-surface-solid': '#FFFFFF',
+      '--lg-line': '#E5E9F0',
+      '--lg-line-soft': '#EFF3F8',
+      '--lg-hairline': '#EFF3F8',
+      '--lg-text': '#1F2D3D',
+      '--lg-text-secondary': '#6B7A8F',
+      '--lg-text-muted': '#A0AAB8',
+      '--lg-brand-ink': '#1B5FC4',
+      '--lg-accent': '#F2994A',
+      '--lg-accent-ink': '#3A2208',
+      '--lg-ok-bg': '#E9F7EF',
+      '--lg-ok-fg': '#1E7A46',
+      '--lg-warn-bg': '#FDF0E5',
+      '--lg-warn-fg': '#A85A1A',
+      '--lg-danger-bg': '#FDECEC',
+      '--lg-danger-fg': '#A62B2B',
+      '--lg-neutral-bg': '#F5F7FA',
+      '--lg-neutral-fg': '#5F6E82',
+      '--lg-info-bg': '#EAF2FD',
+      '--lg-info-fg': '#1B5FC4',
+      '--lg-overlay': 'rgba(16, 22, 40, 0.42)',
+      '--lg-shadow': '0 1px 2px rgba(16, 22, 40, 0.04), 0 10px 30px rgba(16, 22, 40, 0.06)',
+      '--lg-shadow-strong': '0 18px 48px rgba(16, 22, 40, 0.16)',
+      '--lg-aurora-cyan': '86, 204, 242',
+      '--lg-aurora-blue': '47, 128, 237',
+      '--lg-aurora-violet': '27, 95, 196',
+      '--lg-aurora-pink': '242, 153, 74',
+      '--lg-aurora-mint': '39, 174, 96'
+    },
+    primary: '#2F80ED',
+    primaryDeep: '#1B5FC4',
+    onPrimary: '#FFFFFF'
   },
   {
-    id: 'mint',
-    name: '薄荷',
-    dots: ['#2dd4bf', '#38bdf8', '#34d399'],
-    colors: {
-      cyan: '45, 212, 191',
-      blue: '56, 189, 248',
-      violet: '20, 184, 166',
-      pink: '125, 211, 252',
-      mint: '134, 239, 172'
-    }
+    id: 'starry',
+    name: '星穹',
+    description: '星夜紫 · 柔和浅色',
+    mode: 'light',
+    swatches: ['#F6F4FB', '#FFFFFF', '#6C4DFF', '#FF6FB5'],
+    tokens: {
+      '--lg-bg': '#F6F4FB',
+      '--lg-surface': '#FFFFFF',
+      '--lg-surface-strong': '#FFFFFF',
+      '--lg-surface-weak': '#F1ECFA',
+      '--lg-surface-solid': '#FFFFFF',
+      '--lg-line': '#E8E1F5',
+      '--lg-line-soft': '#F2EDFB',
+      '--lg-hairline': '#F2EDFB',
+      '--lg-text': '#1B1736',
+      '--lg-text-secondary': '#5B5679',
+      '--lg-text-muted': '#9A94B7',
+      '--lg-brand-ink': '#5A3BE0',
+      '--lg-accent': '#FF6FB5',
+      '--lg-accent-ink': '#2A0A18',
+      '--lg-ok-bg': '#E6F8F4',
+      '--lg-ok-fg': '#1F7A68',
+      '--lg-warn-bg': '#FFF1DD',
+      '--lg-warn-fg': '#9A611A',
+      '--lg-danger-bg': '#FFE9EF',
+      '--lg-danger-fg': '#A62B4A',
+      '--lg-neutral-bg': '#F3F1F8',
+      '--lg-neutral-fg': '#6B6580',
+      '--lg-info-bg': '#EAEEFF',
+      '--lg-info-fg': '#4A4EC0',
+      '--lg-overlay': 'rgba(20, 16, 50, 0.45)',
+      '--lg-shadow': '0 1px 2px rgba(27, 23, 54, 0.04), 0 10px 30px rgba(27, 23, 54, 0.07)',
+      '--lg-shadow-strong': '0 18px 48px rgba(27, 23, 54, 0.18)',
+      '--lg-aurora-cyan': '95, 224, 255',
+      '--lg-aurora-blue': '108, 77, 255',
+      '--lg-aurora-violet': '90, 59, 224',
+      '--lg-aurora-pink': '255, 111, 181',
+      '--lg-aurora-mint': '196, 181, 253'
+    },
+    primary: '#6C4DFF',
+    primaryDeep: '#5A3BE0',
+    onPrimary: '#FFFFFF'
   },
   {
-    id: 'sunset',
-    name: '落日',
-    dots: ['#fb923c', '#f472b6', '#d946ef'],
-    colors: {
-      cyan: '251, 146, 60',
-      blue: '244, 114, 182',
-      violet: '217, 70, 239',
-      pink: '251, 113, 133',
-      mint: '253, 186, 116'
-    }
-  },
-  {
-    id: 'ocean',
-    name: '海岸',
-    dots: ['#38bdf8', '#3b82f6', '#818cf8'],
-    colors: {
-      cyan: '56, 189, 248',
-      blue: '59, 130, 246',
-      violet: '129, 140, 248',
-      pink: '103, 232, 249',
-      mint: '45, 212, 191'
-    }
-  },
-  {
-    id: 'sakura',
-    name: '樱花',
-    dots: ['#f472b6', '#e879f9', '#fda4af'],
-    colors: {
-      cyan: '244, 114, 182',
-      blue: '232, 121, 249',
-      violet: '192, 132, 252',
-      pink: '251, 207, 232',
-      mint: '253, 164, 175'
-    }
+    id: 'neon',
+    name: '霓幻',
+    description: '霓虹夜 · 深色荧光',
+    mode: 'dark',
+    swatches: ['#0B0812', '#1A1624', '#FF4FD8', '#4FE3FF'],
+    tokens: {
+      '--lg-bg': '#0B0812',
+      '--lg-surface': '#1A1624',
+      '--lg-surface-strong': '#221C2E',
+      '--lg-surface-weak': '#221C2E',
+      '--lg-surface-solid': '#1A1624',
+      '--lg-line': '#2A2237',
+      '--lg-line-soft': '#1E1927',
+      '--lg-hairline': '#2A2237',
+      '--lg-text': '#F6F2FF',
+      '--lg-text-secondary': '#C6BEDA',
+      '--lg-text-muted': '#9E94B6',
+      '--lg-brand-ink': '#4FE3FF',
+      '--lg-accent': '#4FE3FF',
+      '--lg-accent-ink': '#051016',
+      '--lg-ok-bg': 'rgba(215, 255, 79, 0.14)',
+      '--lg-ok-fg': '#D7FF4F',
+      '--lg-warn-bg': 'rgba(255, 201, 120, 0.14)',
+      '--lg-warn-fg': '#FFC978',
+      '--lg-danger-bg': 'rgba(255, 95, 120, 0.16)',
+      '--lg-danger-fg': '#FF9AA5',
+      '--lg-neutral-bg': 'rgba(255, 255, 255, 0.07)',
+      '--lg-neutral-fg': '#A9A2BC',
+      '--lg-info-bg': 'rgba(79, 227, 255, 0.12)',
+      '--lg-info-fg': '#4FE3FF',
+      '--lg-overlay': 'rgba(0, 0, 0, 0.62)',
+      '--lg-shadow': '0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35)',
+      '--lg-shadow-strong': '0 22px 56px rgba(0, 0, 0, 0.55)',
+      '--lg-aurora-cyan': '79, 227, 255',
+      '--lg-aurora-blue': '124, 77, 255',
+      '--lg-aurora-violet': '255, 79, 216',
+      '--lg-aurora-pink': '255, 140, 230',
+      '--lg-aurora-mint': '215, 255, 79'
+    },
+    primary: '#FF4FD8',
+    primaryDeep: '#C43BA8',
+    onPrimary: '#0A0610'
   }
 ]
 
@@ -76,51 +148,6 @@ export const ACCENT_COLORS = [
   { id: 'orange', name: '琥珀', color: '#f59e0b', deep: '#d97706' },
   { id: 'pink', name: '樱花', color: '#ec4899', deep: '#be185d' },
   { id: 'red', name: '绯红', color: '#ef4444', deep: '#b91c1c' }
-]
-
-export const BACKGROUND_STYLES = [
-  { id: 'aurora', name: '极光', description: '流动光晕' },
-  { id: 'gradient', name: '渐变', description: '柔和渐变' },
-  { id: 'solid', name: '纯色', description: '干净底色' }
-]
-
-export const GLASS_STYLES = [
-  {
-    id: 'clear',
-    name: '通透',
-    variables: {
-      '--lg-surface': 'rgba(255, 255, 255, 0.34)',
-      '--lg-surface-strong': 'rgba(255, 255, 255, 0.46)',
-      '--lg-surface-weak': 'rgba(255, 255, 255, 0.18)',
-      '--lg-blur': '18px',
-      '--lg-blur-strong': '30px',
-      '--lg-saturate': '175%'
-    }
-  },
-  {
-    id: 'mist',
-    name: '柔雾',
-    variables: {
-      '--lg-surface': 'rgba(255, 255, 255, 0.46)',
-      '--lg-surface-strong': 'rgba(255, 255, 255, 0.6)',
-      '--lg-surface-weak': 'rgba(255, 255, 255, 0.28)',
-      '--lg-blur': '26px',
-      '--lg-blur-strong': '40px',
-      '--lg-saturate': '185%'
-    }
-  },
-  {
-    id: 'solid',
-    name: '实色',
-    variables: {
-      '--lg-surface': 'rgba(255, 255, 255, 0.82)',
-      '--lg-surface-strong': 'rgba(255, 255, 255, 0.92)',
-      '--lg-surface-weak': 'rgba(255, 255, 255, 0.62)',
-      '--lg-blur': '10px',
-      '--lg-blur-strong': '16px',
-      '--lg-saturate': '120%'
-    }
-  }
 ]
 
 export const CORNER_STYLES = [
@@ -135,20 +162,18 @@ export const MOTION_STYLES = [
   { id: 'off', name: '关闭' }
 ]
 
+const AUTO_ACCENT = { id: 'auto', name: '跟随主题' }
+
 const DEFAULT_STATE = {
-  preset: 'aurora',
-  accent: 'violet',
-  background: 'aurora',
-  glass: 'clear',
+  preset: 'brand',
+  accent: 'auto',
   corner: 'default',
   motion: 'full'
 }
 
 const VALIDATORS = {
   preset: (value) => THEME_PRESETS.some((item) => item.id === value),
-  accent: (value) => ACCENT_COLORS.some((item) => item.id === value),
-  background: (value) => BACKGROUND_STYLES.some((item) => item.id === value),
-  glass: (value) => GLASS_STYLES.some((item) => item.id === value),
+  accent: (value) => value === AUTO_ACCENT.id || ACCENT_COLORS.some((item) => item.id === value),
   corner: (value) => CORNER_STYLES.some((item) => item.id === value),
   motion: (value) => MOTION_STYLES.some((item) => item.id === value)
 }
@@ -165,15 +190,52 @@ function readStoredState() {
         fallback[key] = parsed[key]
       }
     }
+    if (parsed.version !== STATE_VERSION) {
+      fallback.accent = 'auto'
+    }
   } catch {}
   return fallback
+}
+
+function rgbTriplet(hex) {
+  const value = hex.replace('#', '')
+  const normalized =
+    value.length === 3
+      ? value
+          .split('')
+          .map((char) => char + char)
+          .join('')
+      : value
+  return [
+    parseInt(normalized.slice(0, 2), 16),
+    parseInt(normalized.slice(2, 4), 16),
+    parseInt(normalized.slice(4, 6), 16)
+  ].join(', ')
+}
+
+function isLightColor(hex) {
+  const [r, g, b] = rgbTriplet(hex)
+    .split(', ')
+    .map((channel) => Number(channel) / 255)
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return luminance > 0.5
 }
 
 const state = reactive(readStoredState())
 
 const currentPreset = computed(() => THEME_PRESETS.find((item) => item.id === state.preset) || THEME_PRESETS[0])
-const currentAccent = computed(() => ACCENT_COLORS.find((item) => item.id === state.accent) || ACCENT_COLORS[0])
-const currentGlass = computed(() => GLASS_STYLES.find((item) => item.id === state.glass) || GLASS_STYLES[0])
+const currentAccent = computed(() => {
+  if (state.accent === AUTO_ACCENT.id) {
+    return { ...AUTO_ACCENT, color: currentPreset.value.primary, deep: currentPreset.value.primaryDeep }
+  }
+  return (
+    ACCENT_COLORS.find((item) => item.id === state.accent) || {
+      ...AUTO_ACCENT,
+      color: currentPreset.value.primary,
+      deep: currentPreset.value.primaryDeep
+    }
+  )
+})
 const currentCorner = computed(() => CORNER_STYLES.find((item) => item.id === state.corner) || CORNER_STYLES[1])
 
 function applyAppearance() {
@@ -181,27 +243,40 @@ function applyAppearance() {
   const root = document.documentElement
   const preset = currentPreset.value
   const accent = currentAccent.value
-  const glass = currentGlass.value
   const corner = currentCorner.value
 
-  for (const [key, value] of Object.entries(preset.colors)) {
-    root.style.setProperty(`--lg-aurora-${key}`, value)
+  for (const [key, value] of Object.entries(preset.tokens)) {
+    root.style.setProperty(key, value)
   }
+
+  const brandInk =
+    state.accent === AUTO_ACCENT.id
+      ? preset.tokens['--lg-brand-ink']
+      : preset.mode === 'dark'
+        ? accent.color
+        : accent.deep
 
   root.style.setProperty('--lg-brand', accent.color)
   root.style.setProperty('--lg-brand-deep', accent.deep)
+  root.style.setProperty('--lg-brand-ink', brandInk)
   root.style.setProperty('--lg-brand-gradient', `linear-gradient(135deg, ${accent.color} 0%, ${accent.deep} 100%)`)
 
-  for (const [key, value] of Object.entries(glass.variables)) {
-    root.style.setProperty(key, value)
+  const onPrimary =
+    state.accent === AUTO_ACCENT.id ? preset.onPrimary : isLightColor(accent.color) ? '#0A0610' : '#FFFFFF'
+  root.style.setProperty('--lg-on-primary', onPrimary)
+
+  if (state.accent !== AUTO_ACCENT.id) {
+    root.style.setProperty('--lg-aurora-violet', rgbTriplet(accent.color))
+    root.style.setProperty('--lg-aurora-cyan', rgbTriplet(accent.deep))
   }
 
   root.style.setProperty('--lg-radius', corner.base)
   root.style.setProperty('--lg-radius-sm', corner.small)
   root.style.setProperty('--lg-radius-lg', corner.large)
 
-  root.dataset.background = state.background
-  root.dataset.glass = state.glass
+  root.dataset.theme = preset.id
+  root.dataset.mode = preset.mode
+  root.style.colorScheme = preset.mode
   root.dataset.motion = state.motion
 }
 
@@ -220,9 +295,25 @@ export function useAppearance() {
     appearance: state,
     preset: currentPreset,
     accent: currentAccent,
-    glass: currentGlass,
     corner: currentCorner,
     accentColor: computed(() => currentAccent.value.color),
+    primaryColor: computed(() => currentAccent.value.color),
+    primaryTextColor: computed(() =>
+      state.accent === AUTO_ACCENT.id
+        ? currentPreset.value.tokens['--lg-brand-ink']
+        : currentPreset.value.mode === 'dark'
+          ? currentAccent.value.color
+          : currentAccent.value.deep
+    ),
+    onPrimaryColor: computed(() =>
+      state.accent === AUTO_ACCENT.id
+        ? currentPreset.value.onPrimary
+        : isLightColor(currentAccent.value.color)
+          ? '#0A0610'
+          : '#FFFFFF'
+    ),
+    previewTokens: computed(() => currentPreset.value.tokens),
+    isDark: computed(() => currentPreset.value.mode === 'dark'),
     radiusToken: computed(() => currentCorner.value.token),
     resetAppearance
   }

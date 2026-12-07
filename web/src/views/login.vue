@@ -27,10 +27,7 @@
     <!-- 右侧登录/重置面板容器 -->
     <div class="right-panel-wrapper">
       <!-- 登录卡片 -->
-      <div
-        class="login-box lg-glass lg-glass--strong lg-glass__sheen lg-refract"
-        :class="{ 'fade-out': showResetPanel }"
-      >
+      <div class="login-box lg-glass lg-glass--strong" :class="{ 'fade-out': showResetPanel }">
         <h1>魔族陌登录</h1>
         <a-form ref="formRef" :model="form" @finish="handleLogin">
           <a-form-item style="margin-bottom: 0">
@@ -67,10 +64,7 @@
       </div>
 
       <!-- 重置密码卡片 -->
-      <div
-        class="login-box reset-panel lg-glass lg-glass--strong lg-glass__sheen lg-refract"
-        :class="{ 'slide-in-right': showResetPanel }"
-      >
+      <div class="login-box reset-panel lg-glass lg-glass--strong" :class="{ 'slide-in-right': showResetPanel }">
         <!-- 使用相对定位容器，让标题绝对居中 -->
         <div style="position: relative; display: flex; align-items: center; margin-bottom: 20px; height: 32px">
           <a-button type="text" @click="closeResetPanel" style="padding: 0; position: absolute; left: 0; z-index: 1">
@@ -398,13 +392,14 @@ async function hashSHA256(password) {
 }
 
 .github-link svg {
-  fill: rgba(16, 22, 40, 0.55);
-  filter: drop-shadow(0 2px 8px rgba(39, 52, 105, 0.2));
-  transition: fill 0.3s ease;
+  fill: currentColor;
+  color: var(--lg-text-muted);
+  filter: none;
+  transition: color 0.3s ease;
 }
 
 .github-link:hover svg {
-  fill: rgba(16, 22, 40, 0.85);
+  color: var(--lg-text);
 }
 
 .left-content {
@@ -445,8 +440,7 @@ async function hashSHA256(password) {
 .slogan .main-title {
   font-size: 48px;
   font-weight: 700;
-  color: #fff;
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  color: var(--lg-text);
   margin-bottom: 24px;
   letter-spacing: 4px;
   animation: fadeIn 0.6s ease-out 0.3s both;
@@ -454,8 +448,7 @@ async function hashSHA256(password) {
 
 .slogan .sub-title {
   font-size: 28px;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  color: var(--lg-text-secondary);
   line-height: 1.6;
   letter-spacing: 2px;
   animation: fadeIn 0.6s ease-out 0.6s both;
@@ -532,64 +525,36 @@ async function hashSHA256(password) {
   color: var(--lg-text);
   font-weight: 700;
   letter-spacing: 2px;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 .reset-panel h2 {
   color: var(--lg-text);
   font-weight: 600;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 .gold-black-btn {
-  background: linear-gradient(135deg, #1a1a1a 0%, #333333 30%, #ffd700 50%, #ffed4a 70%, #1a1a1a 100%) !important;
-  background-size: 200% 200% !important;
+  background: var(--lg-brand-gradient) !important;
   border: none !important;
-  color: #fff !important;
+  color: var(--lg-on-primary) !important;
   font-weight: 600 !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5) !important;
-  box-shadow:
-    0 4px 15px rgba(255, 215, 0, 0.3),
-    0 2px 8px rgba(0, 0, 0, 0.3) !important;
-  transition: all 0.3s ease !important;
-  animation: gradientShift 3s ease infinite;
+  box-shadow: none !important;
+  transition: filter 0.2s ease !important;
 }
 
 .gold-black-btn:hover {
-  background: linear-gradient(135deg, #333333 0%, #1a1a1a 30%, #ffed4a 50%, #ffd700 70%, #333333 100%) !important;
-  background-size: 200% 200% !important;
-  box-shadow:
-    0 6px 20px rgba(255, 215, 0, 0.5),
-    0 4px 12px rgba(0, 0, 0, 0.4) !important;
-  transform: translateY(-2px);
+  filter: brightness(1.06);
+  transform: none;
 }
 
 .gold-black-btn:active {
-  transform: translateY(0);
-  box-shadow:
-    0 2px 10px rgba(255, 215, 0, 0.2),
-    0 1px 4px rgba(0, 0, 0, 0.3) !important;
+  filter: brightness(0.96);
+  transform: none;
 }
 
 .gold-black-btn:disabled {
-  background: linear-gradient(135deg, #666666 0%, #888888 50%, #aaaaaa 100%) !important;
-  color: #cccccc !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
-  animation: none;
-}
-
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
-  }
-
-  100% {
-    background-position: 0% 50%;
-  }
+  background: var(--lg-surface-weak) !important;
+  color: var(--lg-text-muted) !important;
+  box-shadow: none !important;
 }
 
 @media (max-width: 1024px) {

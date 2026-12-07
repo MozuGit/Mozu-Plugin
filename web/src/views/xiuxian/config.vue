@@ -424,7 +424,7 @@
 
 <script setup>
 import { computed, nextTick, onActivated, onMounted, reactive, ref, watch } from 'vue'
-import { message, Modal } from 'ant-design-vue'
+import { message, Modal, theme as antTheme } from 'ant-design-vue'
 import {
   ArrowLeftOutlined,
   ClockCircleOutlined,
@@ -437,22 +437,38 @@ import {
   SettingOutlined
 } from '@ant-design/icons-vue'
 import { requestRaw } from '../../api/http'
+import { useAppearance } from '../../composables/useAppearance'
 import { useAuthGuard } from '../../composables/useAuthGuard'
 import { useMobile } from '../../composables/useMobile'
 
 const { ensureAuth } = useAuthGuard()
 const { isMobile } = useMobile()
+const { accentColor, primaryTextColor, onPrimaryColor, preset } = useAppearance()
 
-const configTheme = {
-  token: {
-    colorPrimary: '#4a7df0',
-    colorInfo: '#4a7df0',
-    colorLink: '#4a7df0',
-    borderRadius: 4,
-    controlHeight: 34,
-    fontSize: 14
+const configTheme = computed(() => {
+  const tokens = preset.value.tokens
+  return {
+    algorithm: preset.value.mode === 'dark' ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
+    token: {
+      colorPrimary: accentColor.value,
+      colorInfo: accentColor.value,
+      colorLink: primaryTextColor.value,
+      colorTextLightSolid: onPrimaryColor.value,
+      colorBgBase: tokens['--lg-bg'],
+      colorBgLayout: tokens['--lg-bg'],
+      colorBgContainer: tokens['--lg-surface-strong'],
+      colorBgElevated: tokens['--lg-surface-strong'],
+      colorText: tokens['--lg-text'],
+      colorTextSecondary: tokens['--lg-text-secondary'],
+      colorTextTertiary: tokens['--lg-text-muted'],
+      colorBorder: tokens['--lg-line'],
+      colorBorderSecondary: tokens['--lg-line-soft'],
+      borderRadius: 4,
+      controlHeight: 34,
+      fontSize: 14
+    }
   }
-}
+})
 
 const cronPresets = [
   { key: '0 0 * * * *', label: '每小时整点' },
@@ -1078,28 +1094,23 @@ onMounted(async () => {
 
 <style>
 .config-page {
-  --cfg-primary: #4a7df0;
-  --cfg-primary-deep: #3b6fd4;
-  --cfg-text: #303133;
-  --cfg-text-secondary: #5c6370;
-  --cfg-muted: #9aa0a8;
-  --cfg-hint: #b0b4bc;
-  --cfg-line: #e9ecf1;
-  --cfg-border: #dcdfe6;
-  --cfg-soft: #f7f9fc;
+  --cfg-primary: var(--lg-brand);
+  --cfg-primary-deep: var(--lg-brand-ink);
+  --cfg-text: var(--lg-text);
+  --cfg-text-secondary: var(--lg-text-secondary);
+  --cfg-muted: var(--lg-text-muted);
+  --cfg-hint: var(--lg-text-muted);
+  --cfg-line: var(--lg-line);
+  --cfg-border: var(--lg-line);
+  --cfg-soft: var(--lg-surface-weak);
 }
 
 .config-sheet {
   position: relative;
-  background: rgba(255, 255, 255, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: var(--lg-surface-strong);
+  border: 1px solid var(--lg-line);
   border-radius: 16px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 16px 48px rgba(39, 52, 105, 0.12),
-    0 2px 8px rgba(16, 22, 40, 0.04);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: var(--lg-shadow);
 }
 
 .config-loading,
@@ -1235,7 +1246,7 @@ onMounted(async () => {
   width: 100%;
   border: 1px solid var(--cfg-border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--lg-surface-weak);
   cursor: pointer;
   outline: none;
   transition:
@@ -1254,17 +1265,17 @@ onMounted(async () => {
 .config-subform--object {
   padding: 11px 14px;
   background: var(--cfg-soft);
-  border-color: #edf0f4;
+  border-color: var(--lg-line);
 }
 
 .config-subform:hover {
-  border-color: #a9c2f5;
-  box-shadow: 0 0 0 3px rgba(74, 125, 240, 0.06);
+  border-color: var(--lg-brand);
+  box-shadow: 0 0 0 3px rgba(var(--lg-aurora-violet), 0.06);
 }
 
 .config-subform:focus-visible {
   border-color: var(--cfg-primary);
-  box-shadow: 0 0 0 3px rgba(74, 125, 240, 0.16);
+  box-shadow: 0 0 0 3px rgba(var(--lg-aurora-violet), 0.16);
 }
 
 .config-subform__count {
@@ -1337,9 +1348,7 @@ onMounted(async () => {
   justify-content: center;
   min-height: 66px;
   padding: 12px 44px;
-  background: rgba(255, 255, 255, 0.96);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  backdrop-filter: blur(14px) saturate(150%);
+  background: var(--lg-surface-strong);
   border-top: 1px solid var(--cfg-line);
   border-radius: 0 0 15px 15px;
 }
@@ -1369,11 +1378,11 @@ onMounted(async () => {
   min-width: 132px;
   height: 38px;
   font-weight: 500;
-  box-shadow: 0 5px 14px rgba(74, 125, 240, 0.24);
+  box-shadow: 0 5px 14px rgba(var(--lg-aurora-violet), 0.24);
 }
 
 .config-save-btn.ant-btn:hover {
-  box-shadow: 0 7px 18px rgba(74, 125, 240, 0.3);
+  box-shadow: 0 7px 18px rgba(var(--lg-aurora-violet), 0.3);
 }
 
 .config-sheet .ant-input,
@@ -1381,7 +1390,7 @@ onMounted(async () => {
 .config-sheet .ant-input-number,
 .config-sheet .ant-select:not(.ant-select-customize-input) .ant-select-selector {
   color: var(--cfg-text) !important;
-  background: #fff !important;
+  background: var(--lg-surface-weak) !important;
   border: 1px solid var(--cfg-border) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
@@ -1402,14 +1411,14 @@ onMounted(async () => {
 
 .config-sheet .ant-input::placeholder,
 .config-sheet .ant-select-selection-placeholder {
-  color: #b9bec7 !important;
+  color: var(--lg-text-muted) !important;
 }
 
 .config-sheet .ant-input:hover,
 .config-sheet .ant-input-affix-wrapper:hover,
 .config-sheet .ant-input-number:hover,
 .config-sheet .ant-select:not(.ant-select-customize-input):hover .ant-select-selector {
-  border-color: #a9c2f5 !important;
+  border-color: var(--lg-brand) !important;
 }
 
 .config-sheet .ant-input:focus,
@@ -1419,9 +1428,9 @@ onMounted(async () => {
 .config-sheet .ant-input-affix-wrapper:focus-within,
 .config-sheet .ant-input-number-focused,
 .config-sheet .ant-select-focused:not(.ant-select-disabled):not(.ant-select-customize-input) .ant-select-selector {
-  background: #fff !important;
+  background: var(--lg-surface-weak) !important;
   border-color: var(--cfg-primary) !important;
-  box-shadow: 0 0 0 2px rgba(74, 125, 240, 0.12) !important;
+  box-shadow: 0 0 0 2px rgba(var(--lg-aurora-violet), 0.12) !important;
 }
 
 .config-sheet .ant-input-affix-wrapper .ant-input {
@@ -1431,14 +1440,14 @@ onMounted(async () => {
 
 .config-sheet .ant-btn-default {
   color: var(--cfg-text-secondary) !important;
-  background: #fff !important;
+  background: var(--lg-surface-weak) !important;
   border: 1px solid var(--cfg-border) !important;
   box-shadow: none !important;
 }
 
 .config-sheet .ant-btn-default:not(:disabled):hover {
   color: var(--cfg-primary) !important;
-  background: #fff !important;
+  background: var(--lg-surface-weak) !important;
   border-color: var(--cfg-primary) !important;
   transform: none;
   box-shadow: none !important;
@@ -1451,14 +1460,14 @@ onMounted(async () => {
 }
 
 .config-sheet .ant-btn-primary:not(:disabled):hover {
-  background: #3f6fdd !important;
-  border-color: #3f6fdd !important;
+  background: var(--lg-brand-deep) !important;
+  border-color: var(--lg-brand-deep) !important;
 }
 
 .config-sheet .ant-btn-dangerous.ant-btn-default {
   color: #f53f3f !important;
-  border-color: #ffc2c2 !important;
-  background: #fff !important;
+  border-color: var(--lg-danger-fg) !important;
+  background: var(--lg-surface-weak) !important;
 }
 
 .config-sheet .ant-btn-dangerous.ant-btn-default:not(:disabled):hover {
@@ -1485,8 +1494,8 @@ onMounted(async () => {
 }
 
 .config-select-popup {
-  background: #fff !important;
-  border: 1px solid #eceef2 !important;
+  background: var(--lg-surface-weak) !important;
+  border: 1px solid var(--lg-line) !important;
   border-radius: 6px !important;
   box-shadow: 0 8px 24px rgba(24, 32, 60, 0.1) !important;
   -webkit-backdrop-filter: none !important;
@@ -1499,12 +1508,12 @@ onMounted(async () => {
 
 .config-select-popup .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
   color: var(--cfg-primary-deep);
-  background: #eef4ff !important;
+  background: rgba(var(--lg-aurora-violet), 0.12) !important;
   font-weight: 500;
 }
 
 .config-select-popup .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
-  background: #f4f8ff !important;
+  background: var(--lg-surface-weak) !important;
 }
 
 .reset-warning {
@@ -1517,7 +1526,7 @@ onMounted(async () => {
 .reset-desc {
   margin: 0;
   font-size: 13px;
-  color: #8b909a;
+  color: var(--lg-text-muted);
 }
 
 @media (max-width: 768px) {
@@ -1580,9 +1589,9 @@ onMounted(async () => {
 .config-editor-modal .ant-modal-content {
   padding: 0 !important;
   overflow: hidden;
-  background: #fff !important;
+  background: var(--lg-surface-weak) !important;
   background-image: none !important;
-  border: 1px solid #eceef2;
+  border: 1px solid var(--lg-line);
   border-radius: 12px !important;
   box-shadow: 0 24px 64px rgba(24, 32, 60, 0.2) !important;
   -webkit-backdrop-filter: none !important;
@@ -1597,13 +1606,13 @@ onMounted(async () => {
 .config-editor-modal .ant-modal-header {
   margin: 0 !important;
   padding: 18px 24px 14px !important;
-  background: #fff !important;
-  border-bottom: 1px solid #f0f2f5 !important;
+  background: var(--lg-surface-weak) !important;
+  border-bottom: 1px solid var(--lg-line) !important;
   border-radius: 12px 12px 0 0 !important;
 }
 
 .config-editor-modal .ant-modal-title {
-  color: #1f2329 !important;
+  color: var(--lg-text) !important;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
@@ -1612,7 +1621,7 @@ onMounted(async () => {
 .config-editor-modal .ant-modal-close {
   top: 16px;
   right: 16px;
-  color: #9aa0a8;
+  color: var(--lg-text-muted);
 }
 
 .config-editor-modal .ant-modal-body {
@@ -1624,8 +1633,8 @@ onMounted(async () => {
 .config-editor-modal .ant-modal-footer {
   margin: 0 !important;
   padding: 12px 24px !important;
-  background: #fff;
-  border-top: 1px solid #f0f2f5 !important;
+  background: var(--lg-surface-weak);
+  border-top: 1px solid var(--lg-line) !important;
   border-radius: 0 0 12px 12px;
 }
 
@@ -1634,13 +1643,13 @@ onMounted(async () => {
 }
 
 .config-editor-modal .ant-form-item-label > label {
-  color: #303133 !important;
+  color: var(--lg-text) !important;
   font-weight: 500;
 }
 
 .config-editor-modal .ant-form-item-extra {
   padding-top: 4px;
-  color: #b0b4bc !important;
+  color: var(--lg-text-muted) !important;
   font-size: 12.5px;
   line-height: 1.5;
 }
@@ -1653,9 +1662,9 @@ onMounted(async () => {
 .config-editor-modal .ant-input-affix-wrapper,
 .config-editor-modal .ant-input-number,
 .config-editor-modal .ant-select:not(.ant-select-customize-input) .ant-select-selector {
-  color: #303133 !important;
-  background: #fff !important;
-  border: 1px solid #dcdfe6 !important;
+  color: var(--lg-text) !important;
+  background: var(--lg-surface-weak) !important;
+  border: 1px solid var(--lg-line) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
 }
@@ -1666,19 +1675,19 @@ onMounted(async () => {
 
 .config-editor-modal .ant-input-number-input {
   background: transparent !important;
-  color: #303133 !important;
+  color: var(--lg-text) !important;
 }
 
 .config-editor-modal .ant-input::placeholder,
 .config-editor-modal .ant-select-selection-placeholder {
-  color: #b9bec7 !important;
+  color: var(--lg-text-muted) !important;
 }
 
 .config-editor-modal .ant-input:hover,
 .config-editor-modal .ant-input-affix-wrapper:hover,
 .config-editor-modal .ant-input-number:hover,
 .config-editor-modal .ant-select:not(.ant-select-customize-input):hover .ant-select-selector {
-  border-color: #a9c2f5 !important;
+  border-color: var(--lg-brand) !important;
 }
 
 .config-editor-modal .ant-input:focus,
@@ -1690,9 +1699,9 @@ onMounted(async () => {
 .config-editor-modal
   .ant-select-focused:not(.ant-select-disabled):not(.ant-select-customize-input)
   .ant-select-selector {
-  background: #fff !important;
-  border-color: #4a7df0 !important;
-  box-shadow: 0 0 0 2px rgba(74, 125, 240, 0.12) !important;
+  background: var(--lg-surface-weak) !important;
+  border-color: var(--lg-brand) !important;
+  box-shadow: 0 0 0 2px rgba(var(--lg-aurora-violet), 0.12) !important;
 }
 
 .config-editor-modal .ant-input-affix-wrapper .ant-input {
@@ -1719,29 +1728,29 @@ onMounted(async () => {
 }
 
 .config-editor-modal .ant-btn-default {
-  color: #4e5969 !important;
-  background: #fff !important;
-  border: 1px solid #dcdfe6 !important;
+  color: var(--lg-text-secondary) !important;
+  background: var(--lg-surface-weak) !important;
+  border: 1px solid var(--lg-line) !important;
   box-shadow: none !important;
 }
 
 .config-editor-modal .ant-btn-default:not(:disabled):hover {
-  color: #4a7df0 !important;
-  background: #fff !important;
-  border-color: #4a7df0 !important;
+  color: var(--lg-brand) !important;
+  background: var(--lg-surface-weak) !important;
+  border-color: var(--lg-brand) !important;
   transform: none;
   box-shadow: none !important;
 }
 
 .config-editor-modal .ant-btn-primary {
-  background: #4a7df0 !important;
-  border-color: #4a7df0 !important;
+  background: var(--lg-brand) !important;
+  border-color: var(--lg-brand) !important;
   box-shadow: none;
 }
 
 .config-editor-modal .ant-btn-primary:not(:disabled):hover {
-  background: #3f6fdd !important;
-  border-color: #3f6fdd !important;
+  background: var(--lg-brand-deep) !important;
+  border-color: var(--lg-brand-deep) !important;
 }
 
 .config-editor-modal .ant-btn-dangerous.ant-btn-primary {
@@ -1755,7 +1764,7 @@ onMounted(async () => {
 }
 
 .config-editor-modal .ant-btn-text:not(:disabled):hover {
-  background: #f4f6fa !important;
+  background: var(--lg-surface-weak) !important;
 }
 
 .config-editor-modal .ant-btn-dangerous.ant-btn-text {
@@ -1782,14 +1791,14 @@ onMounted(async () => {
 }
 
 .editor-head__title {
-  color: #1f2329;
+  color: var(--lg-text);
   font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .editor-head__trail {
-  color: #a3a9b3;
+  color: var(--lg-text-muted);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;
@@ -1807,7 +1816,7 @@ onMounted(async () => {
 
 .editor-array__meta {
   margin-bottom: 12px;
-  color: #9aa0a8;
+  color: var(--lg-text-muted);
   font-size: 12.5px;
 }
 
@@ -1817,9 +1826,9 @@ onMounted(async () => {
   justify-content: center;
   min-height: 180px;
   margin-bottom: 14px;
-  border: 1px dashed #e3e6eb;
+  border: 1px dashed var(--lg-line);
   border-radius: 8px;
-  background: #fbfcfe;
+  background: var(--lg-surface-weak);
 }
 
 .editor-array__item {
@@ -1829,8 +1838,8 @@ onMounted(async () => {
   gap: 16px;
   margin-bottom: 10px;
   padding: 12px 14px;
-  background: #fcfdff;
-  border: 1px solid #eceef2;
+  background: var(--lg-surface-weak);
+  border: 1px solid var(--lg-line);
   border-radius: 8px;
   transition:
     border-color 0.18s ease,
@@ -1838,7 +1847,7 @@ onMounted(async () => {
 }
 
 .editor-array__item:hover {
-  border-color: #c9d8f7;
+  border-color: rgba(var(--lg-aurora-violet), 0.4);
   box-shadow: 0 3px 12px rgba(39, 52, 105, 0.06);
 }
 
@@ -1856,8 +1865,8 @@ onMounted(async () => {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #eef4ff;
-  color: #4a7df0;
+  background: rgba(var(--lg-aurora-violet), 0.12);
+  color: var(--lg-brand);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1867,7 +1876,7 @@ onMounted(async () => {
 }
 
 .editor-array__name {
-  color: #303133;
+  color: var(--lg-text);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
@@ -1877,7 +1886,7 @@ onMounted(async () => {
   max-width: 520px;
   margin-top: 3px;
   overflow: hidden;
-  color: #9aa0a8;
+  color: var(--lg-text-muted);
   font-size: 12px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -1892,28 +1901,28 @@ onMounted(async () => {
 }
 
 .editor-array__actions .ant-btn-text:not(.ant-btn-dangerous) {
-  color: #4a7df0;
+  color: var(--lg-brand);
 }
 
 .editor-array__add.ant-btn {
   height: 38px;
   margin-top: 4px;
-  color: #4a7df0 !important;
-  background: #fff !important;
-  border: 1px dashed #c8d3e6 !important;
+  color: var(--lg-brand) !important;
+  background: var(--lg-surface-weak) !important;
+  border: 1px dashed var(--lg-line) !important;
   box-shadow: none !important;
 }
 
 .editor-array__add.ant-btn:hover {
-  color: #3f6fdd !important;
-  background: #f7faff !important;
-  border-color: #4a7df0 !important;
+  color: var(--lg-brand-deep) !important;
+  background: var(--lg-surface-weak) !important;
+  border-color: var(--lg-brand) !important;
 }
 
 .config-editor-modal .config-subform {
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--lg-line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--lg-surface-weak);
   cursor: pointer;
   outline: none;
   transition:
@@ -1923,8 +1932,8 @@ onMounted(async () => {
 
 .config-editor-modal .config-subform--object {
   padding: 11px 14px;
-  background: #f7f9fc;
-  border-color: #edf0f4;
+  background: var(--lg-surface-weak);
+  border-color: var(--lg-line);
 }
 
 .config-editor-modal .config-subform--list {
@@ -1935,17 +1944,17 @@ onMounted(async () => {
 }
 
 .config-editor-modal .config-subform:hover {
-  border-color: #a9c2f5;
-  box-shadow: 0 0 0 3px rgba(74, 125, 240, 0.06);
+  border-color: var(--lg-brand);
+  box-shadow: 0 0 0 3px rgba(var(--lg-aurora-violet), 0.06);
 }
 
 .config-editor-modal .config-subform:focus-visible {
-  border-color: #4a7df0;
-  box-shadow: 0 0 0 3px rgba(74, 125, 240, 0.16);
+  border-color: var(--lg-brand);
+  box-shadow: 0 0 0 3px rgba(var(--lg-aurora-violet), 0.16);
 }
 
 .config-editor-modal .config-subform__count {
-  color: #303133;
+  color: var(--lg-text);
   font-size: 13px;
 }
 
@@ -1963,18 +1972,18 @@ onMounted(async () => {
 
 .config-editor-modal .config-subform__key {
   overflow: hidden;
-  color: #9aa0a8;
+  color: var(--lg-text-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .config-editor-modal .config-subform__value {
-  color: #5c6370;
+  color: var(--lg-text-secondary);
   word-break: break-all;
 }
 
 .config-editor-modal .config-subform__empty {
-  color: #9aa0a8;
+  color: var(--lg-text-muted);
   font-size: 13px;
 }
 
@@ -1986,7 +1995,7 @@ onMounted(async () => {
   align-items: center;
   gap: 4px;
   padding-left: 10px;
-  color: #4a7df0;
+  color: var(--lg-brand);
   background: inherit;
   font-size: 12px;
   opacity: 0;
@@ -2030,11 +2039,11 @@ onMounted(async () => {
 
 .config-editor-modal .ant-btn.config-cron-pick {
   height: 34px;
-  color: #3b6fd4 !important;
+  color: var(--lg-brand-ink) !important;
 }
 
 .config-editor-modal .config-unsupported {
-  color: #9aa0a8;
+  color: var(--lg-text-muted);
   font-size: 13px;
 }
 
@@ -2055,5 +2064,26 @@ onMounted(async () => {
   .editor-array__summary {
     max-width: 180px;
   }
+}
+
+/* 主题适配：弹窗与浮层跟随主题表面色 */
+.config-editor-modal .ant-modal-content,
+.config-editor-modal .ant-modal-header,
+.config-editor-modal .ant-modal-footer,
+.config-select-popup {
+  background: var(--lg-surface-strong) !important;
+  border-color: var(--lg-line) !important;
+}
+
+.config-editor-modal .ant-modal-header {
+  border-bottom-color: var(--lg-line) !important;
+}
+
+.config-editor-modal .ant-modal-footer {
+  border-top-color: var(--lg-line) !important;
+}
+
+.config-select-popup {
+  box-shadow: var(--lg-shadow-strong) !important;
 }
 </style>

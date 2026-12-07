@@ -1,1 +1,1 @@
-import{F as e,R as t,d as n,q as r,u as i}from"./index2.js";import{s as a}from"./index.js";var o={};function s(a,o){let s=t(`a-card`);return e(),n(s,{title:`插件主页`},{default:r(()=>[...o[0]||=[i(`p`,null,`插件主页`,-1)]]),_:1})}var c=a(o,[[`render`,s]]);export{c as default};
+import{F as e,R as t,d as n,q as r,u as i}from"./index2.js";import{a}from"./index.js";var o={};function s(a,o){let s=t(`a-card`);return e(),n(s,{title:`插件主页`},{default:r(()=>[...o[0]||=[i(`p`,null,`插件主页`,-1)]]),_:1})}var c=a(o,[[`render`,s]]);export{c as default};

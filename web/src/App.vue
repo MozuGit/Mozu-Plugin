@@ -1,17 +1,6 @@
 <template>
   <a-config-provider :theme="themeConfig">
-    <svg class="glass-filters" aria-hidden="true" focusable="false">
-      <filter id="lg-refract" x="-20%" y="-20%" width="140%" height="140%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="7" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </svg>
-
-    <div class="lg-aurora" aria-hidden="true">
-      <span class="lg-aurora__blob lg-aurora__blob--1" />
-      <span class="lg-aurora__blob lg-aurora__blob--2" />
-      <span class="lg-aurora__blob lg-aurora__blob--3" />
-    </div>
+    <div class="lg-aurora" aria-hidden="true" />
 
     <router-view v-if="route.name === 'login'" />
     <a-layout v-else class="app-layout">
@@ -21,7 +10,7 @@
         v-model:collapsed="collapsed"
         :collapsible="!isMobile"
         :trigger="null"
-        theme="light"
+        :theme="isDark ? 'dark' : 'light'"
         :width="200"
         :breakpoint="'lg'"
         :class="{ 'mobile-sider': isMobile, 'sider-collapsed': collapsed && isMobile, 'app-sider': true }"
@@ -77,17 +66,17 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { theme as antTheme } from 'ant-design-vue'
 import { AppstoreOutlined, SettingOutlined, MenuOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
-import { useGlassPointer } from './composables/useGlassPointer'
 import { useAppearance } from './composables/useAppearance'
 import { useMobile } from './composables/useMobile'
 
 const router = useRouter()
 const route = useRoute()
 
-const { accentColor, radiusToken } = useAppearance()
+const { accentColor, primaryTextColor, onPrimaryColor, radiusToken, preset, isDark } = useAppearance()
 const { isMobile } = useMobile()
 const collapsed = ref(false)
 
@@ -99,27 +88,36 @@ watch(
   { immediate: true }
 )
 
-// 强调色与圆角跟随外观设置
-const themeConfig = computed(() => ({
-  token: {
-    colorPrimary: accentColor.value,
-    colorInfo: accentColor.value,
-    colorLink: accentColor.value,
-    borderRadius: radiusToken.value
+// 强调色、圆角与明暗主题跟随外观设置
+const themeConfig = computed(() => {
+  const tokens = preset.value.tokens
+  return {
+    algorithm: preset.value.mode === 'dark' ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
+    token: {
+      colorPrimary: accentColor.value,
+      colorInfo: accentColor.value,
+      colorLink: primaryTextColor.value,
+      colorTextLightSolid: onPrimaryColor.value,
+      colorError: tokens['--lg-danger-fg'],
+      colorWarning: tokens['--lg-warn-fg'],
+      colorSuccess: tokens['--lg-ok-fg'],
+      borderRadius: radiusToken.value,
+      colorBgBase: tokens['--lg-bg'],
+      colorBgLayout: tokens['--lg-bg'],
+      colorBgContainer: tokens['--lg-surface-strong'],
+      colorBgElevated: tokens['--lg-surface-strong'],
+      colorBgSpotlight: tokens['--lg-text'],
+      colorText: tokens['--lg-text'],
+      colorTextSecondary: tokens['--lg-text-secondary'],
+      colorTextTertiary: tokens['--lg-text-muted'],
+      colorTextDescription: tokens['--lg-text-muted'],
+      colorBorder: tokens['--lg-line'],
+      colorBorderSecondary: tokens['--lg-line-soft'],
+      colorFillSecondary: tokens['--lg-surface-weak'],
+      colorFillTertiary: tokens['--lg-surface-weak'],
+      colorFillQuaternary: tokens['--lg-surface-weak']
+    }
   }
-}))
-
-let glassPointer = null
-
-onMounted(() => {
-  glassPointer = useGlassPointer()
-
-  document.body.classList.add('lg-body')
-})
-
-onBeforeUnmount(() => {
-  glassPointer?.destroy()
-  document.body.classList.remove('lg-body')
 })
 
 const selectedKeys = ref([])
@@ -189,14 +187,6 @@ function handleMenuClick({ key }) {
 </script>
 
 <style scoped>
-.glass-filters {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
 .app-layout {
   min-height: 100vh;
   background: transparent;
@@ -214,13 +204,8 @@ function handleMenuClick({ key }) {
 
 .app-sider {
   background: var(--lg-surface-strong) !important;
-  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.14) 100%) !important;
-  -webkit-backdrop-filter: blur(var(--lg-blur-strong)) saturate(var(--lg-saturate));
-  backdrop-filter: blur(var(--lg-blur-strong)) saturate(var(--lg-saturate));
-  border-right: 1px solid var(--lg-border-soft);
-  box-shadow:
-    inset -1px 0 0 rgba(255, 255, 255, 0.5),
-    4px 0 28px rgba(39, 52, 105, 0.1);
+  border-right: 1px solid var(--lg-line);
+  box-shadow: none;
 }
 
 .sider-content {
@@ -242,7 +227,6 @@ function handleMenuClick({ key }) {
 .logo img {
   height: 32px;
   flex-shrink: 0;
-  filter: drop-shadow(0 2px 6px rgba(39, 52, 105, 0.18));
 }
 
 .logo-text {
@@ -251,7 +235,6 @@ function handleMenuClick({ key }) {
   font-weight: bold;
   white-space: nowrap;
   flex-shrink: 0;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .app-menu {
@@ -267,21 +250,15 @@ function handleMenuClick({ key }) {
 }
 
 .app-menu :deep(.ant-menu-item:hover) {
-  background: rgba(255, 255, 255, 0.5) !important;
+  background: var(--lg-surface-weak) !important;
   color: var(--lg-brand) !important;
 }
 
 .app-menu :deep(.ant-menu-item-selected) {
-  background: linear-gradient(
-    135deg,
-    rgba(var(--lg-aurora-violet), 0.22),
-    rgba(var(--lg-aurora-cyan), 0.18)
-  ) !important;
-  color: var(--lg-brand) !important;
+  background: rgba(var(--lg-aurora-violet), 0.1) !important;
+  color: var(--lg-brand-ink) !important;
   font-weight: 600;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 2px 10px rgba(39, 52, 105, 0.1);
+  box-shadow: none;
 }
 
 .app-menu :deep(.ant-menu-item-selected::after) {
@@ -294,19 +271,15 @@ function handleMenuClick({ key }) {
   left: 16px;
   z-index: 998;
   background: var(--lg-surface-strong) !important;
-  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
-  border: 1px solid var(--lg-border-soft) !important;
+  border: 1px solid var(--lg-line) !important;
   color: var(--lg-text-secondary) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 8px 28px rgba(39, 52, 105, 0.18);
+  box-shadow: var(--lg-shadow);
 }
 
 .mobile-menu-btn:hover,
 .mobile-menu-btn:focus {
-  background: rgba(255, 255, 255, 0.85) !important;
-  border-color: rgba(var(--lg-aurora-violet), 0.5) !important;
+  background: var(--lg-surface-weak) !important;
+  border-color: var(--lg-brand) !important;
   color: var(--lg-brand) !important;
 }
 
@@ -340,9 +313,7 @@ function handleMenuClick({ key }) {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(24, 32, 60, 0.38);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: var(--lg-overlay);
   z-index: 999;
   animation: fadeIn 0.3s ease;
 }

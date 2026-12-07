@@ -577,7 +577,7 @@ onMounted(() => {
 }
 
 .github-badge .badge-icon {
-  color: #24292e;
+  color: var(--lg-text);
 }
 
 .gitee-badge .badge-icon {
@@ -615,7 +615,7 @@ onMounted(() => {
 }
 
 .github-badge .badge-text {
-  color: #24292e;
+  color: var(--lg-text);
 }
 
 .gitee-badge .badge-text {

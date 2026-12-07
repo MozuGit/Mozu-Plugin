@@ -392,16 +392,14 @@ onMounted(() => {
 :deep(.ant-table-tbody > tr > td:last-child) {
   position: sticky;
   right: 0;
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(var(--lg-blur-soft));
-  backdrop-filter: blur(var(--lg-blur-soft));
+  background: var(--lg-surface-strong);
   z-index: 2;
-  box-shadow: -2px 0 12px rgba(39, 52, 105, 0.08);
+  box-shadow: -2px 0 12px rgba(0, 0, 0, 0.05);
 }
 
 :deep(.ant-table-thead > tr > th:last-child) {
   z-index: 3;
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--lg-surface-weak);
 }
 
 :deep(.ant-table-tbody > tr:hover > td:last-child) {

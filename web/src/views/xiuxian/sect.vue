@@ -318,13 +318,13 @@ onMounted(() => {
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--lg-line);
 }
 
 .card-title {
   font-size: 18px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--lg-text);
 }
 
 .sect-count-badge {

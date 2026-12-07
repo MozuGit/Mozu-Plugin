@@ -7,7 +7,7 @@
         </span>
         <div>
           <h2>安全</h2>
-          <p>管理访问密码、双重验证与当前登录状态。</p>
+          <p>管理访问密码、双重验证与当前登录状态</p>
         </div>
       </div>
     </div>
@@ -19,10 +19,7 @@
         </span>
         <div class="section-head__copy">
           <h3>账号安全</h3>
-          <p>
-            面板仅有一个管理员账号，密码保存在服务器
-            <code>config/panel/config/login.yaml</code>。
-          </p>
+          <p>面板仅有一个管理员账号，密码保存在服务器</p>
         </div>
         <a-tag class="account-tag">admin</a-tag>
       </div>
@@ -31,7 +28,7 @@
         <div class="panel-row">
           <div class="row-copy">
             <div class="row-title">访问密码</div>
-            <div class="row-desc">修改后其他设备上的登录会话将立即失效。</div>
+            <div class="row-desc">修改后其他设备上的登录会话将立即失效</div>
           </div>
           <div class="row-control">
             <a-button @click="openPasswordModal">
@@ -46,7 +43,7 @@
         <div class="panel-row">
           <div class="row-copy">
             <div class="row-title">退出登录</div>
-            <div class="row-desc">清除当前浏览器保存的登录令牌。</div>
+            <div class="row-desc">清除当前浏览器保存的登录令牌</div>
           </div>
           <div class="row-control">
             <a-popconfirm title="退出当前账号？" ok-text="退出" cancel-text="取消" @confirm="handleLogout">
@@ -64,7 +61,7 @@
         </span>
         <div class="section-head__copy">
           <h3>双重验证</h3>
-          <p>登录时在访问密码之外，再验证 Authenticator 一次性密码。默认关闭。</p>
+          <p>登录时在访问密码之外，再验证 Authenticator 一次性密码</p>
         </div>
       </div>
 
@@ -72,7 +69,7 @@
         <div class="panel-row">
           <div class="row-copy">
             <div class="row-title">Authenticator</div>
-            <div class="row-desc">扫描二维码或手动输入密钥，再用 6 位验证码确认。</div>
+            <div class="row-desc">扫描二维码或手动输入密钥，再用 6 位验证码确认</div>
           </div>
           <div class="row-control">
             <a-spin v-if="tfaLoading" size="small" />
@@ -88,13 +85,13 @@
 
       <p class="security-hint">
         <InfoCircleOutlined />
-        推荐使用 Google Authenticator、Microsoft Authenticator 或 1Password 等验证器。
+        推荐使用 Google Authenticator、Microsoft Authenticator 或 1Password 等验证器
       </p>
     </section>
 
     <p class="page-footnote">
       <SafetyCertificateOutlined />
-      密码与双重验证配置会直接写入服务器配置文件，修改后立即生效。
+      密码与双重验证配置会直接写入服务器配置文件，修改后立即生效
     </p>
 
     <a-modal
@@ -122,7 +119,7 @@
             show-icon
             class="modal-alert"
             message="双重验证已开启"
-            description="登录面板时需要输入验证器 App 中的 6 位动态验证码。"
+            description="登录面板时需要输入验证器 App 中的 6 位动态验证码"
           />
 
           <div class="modal-field">
@@ -158,14 +155,14 @@
             show-icon
             class="modal-alert"
             message="请妥善备份密钥"
-            description="密钥丢失后只能通过服务器终端获取验证码后重置密码，请务必妥善保存。"
+            description="密钥丢失后只能通过服务器终端获取验证码后重置密码，请务必妥善保存"
           />
 
           <div v-if="!pendingSecret" class="totp-intro">
             <span class="totp-intro__icon">
               <QrcodeOutlined />
             </span>
-            <p>开启后，每次登录都需要额外输入验证器 App 生成的 6 位动态验证码。</p>
+            <p>开启后，每次登录都需要额外输入验证器 App 生成的 6 位动态验证码</p>
             <a-button type="primary" size="large" :loading="creating" @click="handleCreate">
               <template #icon>
                 <QrcodeOutlined />
@@ -245,7 +242,7 @@
       @ok="handleChangePassword"
       @cancel="resetPasswordForm"
     >
-      <p class="modal-description">修改成功后，其他设备上的登录会话会立即失效，当前设备会保持登录。</p>
+      <p class="modal-description">修改成功后，其他设备上的登录会话会立即失效，当前设备会保持登录</p>
 
       <a-form layout="vertical" class="password-form">
         <a-form-item label="当前密码">
@@ -285,7 +282,7 @@
 
       <p class="modal-description modal-description--muted">
         <InfoCircleOutlined />
-        密码会以摘要形式保存到服务器配置，建议使用字母、数字与符号组合。
+        密码会以摘要形式保存到服务器配置，建议使用字母、数字与符号组合
       </p>
     </a-modal>
   </div>
@@ -643,12 +640,10 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid var(--lg-border-soft);
+  background: #ffffff;
+  border: 1px solid var(--lg-line);
   border-radius: var(--lg-radius);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 4px 16px rgba(39, 52, 105, 0.1);
+  box-shadow: none;
 }
 
 .qr-image {
@@ -668,7 +663,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.48);
+  background: var(--lg-surface-weak);
   border: 1px dashed rgba(var(--lg-aurora-violet), 0.42);
   border-radius: var(--lg-radius-sm);
   overflow: hidden;
@@ -773,9 +768,9 @@ onBeforeUnmount(() => {
   border-radius: 13px;
   font-size: 18px;
   color: var(--lg-brand);
-  background: linear-gradient(135deg, rgba(var(--lg-aurora-violet), 0.18), rgba(var(--lg-aurora-cyan), 0.14));
-  border: 1px solid rgba(255, 255, 255, 0.68);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: var(--lg-surface-weak);
+  border: 1px solid var(--lg-line);
+  box-shadow: none;
 }
 
 .modal-heading h3 {
@@ -834,8 +829,8 @@ onBeforeUnmount(() => {
   border-radius: 18px;
   font-size: 27px;
   color: var(--lg-brand);
-  background: linear-gradient(135deg, rgba(var(--lg-aurora-violet), 0.16), rgba(var(--lg-aurora-cyan), 0.12));
-  border: 1px solid rgba(255, 255, 255, 0.68);
+  background: var(--lg-surface-weak);
+  border: 1px solid var(--lg-line);
 }
 
 .totp-intro p {

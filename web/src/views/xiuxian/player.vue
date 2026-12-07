@@ -1110,9 +1110,9 @@ onUnmounted(() => {
   margin-bottom: 16px;
   padding: 16px;
   border-radius: var(--lg-radius-sm);
-  border: 1px solid var(--lg-border-soft);
-  background: rgba(255, 255, 255, 0.34);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--lg-line);
+  background: var(--lg-surface-weak);
+  box-shadow: none;
 }
 
 .toolbar {
@@ -1140,7 +1140,7 @@ onUnmounted(() => {
 }
 
 .title-editor {
-  background: rgba(255, 255, 255, 0.34);
+  background: var(--lg-surface-weak);
   padding: 16px;
   border-radius: var(--lg-radius-sm);
   border: 1px solid var(--lg-border-soft);
@@ -1176,7 +1176,7 @@ onUnmounted(() => {
 .title-label {
   min-width: 70px;
   font-size: 13px;
-  color: #666;
+  color: var(--lg-text-secondary);
   font-weight: 500;
   white-space: nowrap;
 }
