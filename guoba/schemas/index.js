@@ -37,15 +37,18 @@ export function getConfigData() {
 
 export function setConfigData(data, { Result }) {
   const nested = unflatten(data)
-  if (nested.panel.login.password) {
-    nested.panel.login.password = crypto.createHash('sha256').update(nested.panel.login.password).digest('hex')
-  } else {
-    nested.panel.login.password = Config.panel.login.password
-  }
-  if (!nested.panel.login.totp?.secret) {
-    nested.panel.login.totp = {
-      ...nested.panel.login.totp,
-      secret: Config.panel.login.totp?.secret || ''
+  const loginData = nested.panel?.login
+  if (loginData) {
+    if (loginData.password) {
+      loginData.password = crypto.createHash('sha256').update(loginData.password).digest('hex')
+    } else {
+      loginData.password = Config.panel.login.password
+    }
+    const currentTotp = Config.panel.login.totp || {}
+    const submittedTotp = loginData.totp || {}
+    loginData.totp = {
+      enabled: submittedTotp.enabled ?? currentTotp.enabled ?? false,
+      secret: submittedTotp.secret || currentTotp.secret || ''
     }
   }
   const xiuxianError = validateXiuxianConfig(nested.xiuxian)
@@ -61,8 +64,8 @@ export function setConfigData(data, { Result }) {
     { dir: 'example', file: 'fayan', data: nested.example.fayan },
     { dir: 'example', file: 'like', data: nested.example.like },
     { dir: 'example', file: 'chosenOne', data: nested.example.chosenOne },
-    { dir: 'panel', file: 'login', data: nested.panel.login },
-    { dir: 'panel', file: 'auth', data: nested.panel.auth }
+    { dir: 'panel', file: 'login', data: loginData },
+    { dir: 'panel', file: 'auth', data: nested.panel?.auth }
   ])
   handleXiuxianConfig(nested.xiuxian)
   return Result.ok({}, '保存成功喵~')
