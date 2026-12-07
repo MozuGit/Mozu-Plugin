@@ -269,11 +269,6 @@ function handleMenuClick({ key }) {
   margin-inline-end: 0;
 }
 
-.app-menu :deep(.ant-menu-item-selected .anticon) {
-  color: var(--lg-brand-ink);
-  border-color: var(--lg-brand);
-}
-
 .app-menu :deep(.ant-menu-item:hover) {
   background: var(--lg-surface-weak) !important;
   color: var(--lg-brand) !important;

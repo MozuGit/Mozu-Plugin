@@ -97,10 +97,6 @@
   box-shadow: none;
 }
 
-.page-nav__tab.active .page-nav__icon {
-  border-color: var(--lg-brand);
-}
-
 .page-nav__tab:focus-visible {
   outline: 2px solid var(--lg-brand);
   outline-offset: 2px;
