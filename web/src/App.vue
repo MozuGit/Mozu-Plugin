@@ -58,7 +58,11 @@
             <MenuOutlined />
           </a-button>
 
-          <router-view />
+          <router-view v-slot="{ Component }">
+            <transition name="page-slide" mode="out-in">
+              <component :is="Component" />
+            </transition>
+          </router-view>
         </a-layout-content>
       </a-layout>
     </a-layout>

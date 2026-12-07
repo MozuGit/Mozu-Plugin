@@ -1,6 +1,16 @@
 <template>
-  <div class="about-container">
-    <a-card title="关于" :bordered="false" class="about-card fade-in-card">
+  <div class="page-shell about-container">
+    <header class="page-hero">
+      <span class="page-hero__icon">
+        <InfoCircleOutlined />
+      </span>
+      <div>
+        <h1>关于</h1>
+        <p>插件版本、作者与相关链接</p>
+      </div>
+    </header>
+
+    <a-card :bordered="false" class="about-card">
       <div v-if="loading" class="info-list">
         <div class="info-item">
           <span class="info-label">插件版本</span>
@@ -173,6 +183,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
+import { InfoCircleOutlined } from '@ant-design/icons-vue'
 import { request, isUnauthorized } from '../api/http'
 
 const loading = ref(true)
@@ -315,23 +326,9 @@ onMounted(() => {
   gap: 8px 12px;
   padding-bottom: 16px;
   border-bottom: 1px dashed var(--lg-hairline);
-  animation: slideInItem 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.info-item:first-child {
-  animation-delay: 0.15s;
-}
-
-.info-item:nth-child(2) {
-  animation-delay: 0.25s;
-}
-
-.info-item:nth-child(3) {
-  animation-delay: 0.35s;
 }
 
 .info-item:nth-child(4) {
-  animation-delay: 0.45s;
   border-bottom: none;
   padding-bottom: 0;
 }
@@ -716,8 +713,6 @@ onMounted(() => {
     background-position: -200% 0;
   }
 }
-
-/* slideInFromLeft / slideInItem 由全局 liquid-glass.css 提供 */
 
 :deep(.ant-card) {
   border-radius: var(--lg-radius);
