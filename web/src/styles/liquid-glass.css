@@ -68,6 +68,10 @@ body {
   font-family: var(--lg-font);
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
