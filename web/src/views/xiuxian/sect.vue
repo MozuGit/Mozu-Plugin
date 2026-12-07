@@ -1,6 +1,6 @@
 <template>
   <div class="sect-container">
-    <a-card :bordered="false" class="fade-in-card">
+    <a-card :bordered="false">
       <div class="card-header">
         <span class="card-title">宗门管理</span>
         <div class="sect-count-badge">

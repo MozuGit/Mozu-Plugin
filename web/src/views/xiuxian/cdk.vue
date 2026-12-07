@@ -1,6 +1,6 @@
 <template>
   <div class="cdk-container">
-    <a-card title="兑换码操作" class="fade-in-card" :bordered="false">
+    <a-card title="兑换码操作" :bordered="false">
       <div class="toolbar">
         <a-space :size="[8, 8]" wrap>
           <a-button type="primary" @click="showAddModal">

@@ -1,6 +1,6 @@
 <template>
   <div class="player-container">
-    <a-card :bordered="false" class="fade-in-card">
+    <a-card :bordered="false">
       <div class="card-header">
         <span class="card-title">玩家管理</span>
         <div class="player-count-badge">

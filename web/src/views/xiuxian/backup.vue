@@ -1,6 +1,6 @@
 <template>
   <div class="backup-container">
-    <a-card title="修仙备份管理" class="fade-in-card" :bordered="false">
+    <a-card title="修仙备份管理" :bordered="false">
       <div class="toolbar">
         <a-space>
           <a-button type="primary" @click="showBackupModal">
