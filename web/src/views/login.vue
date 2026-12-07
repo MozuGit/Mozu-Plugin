@@ -557,6 +557,15 @@ async function hashSHA256(password) {
   box-shadow: none !important;
 }
 
+html[data-theme='neon'] .gold-black-btn {
+  background: linear-gradient(135deg, #2a1236, #1a1024 58%, #12202a) !important;
+  border: 1px solid rgba(255, 79, 216, 0.55) !important;
+  color: #f6f2ff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(79, 227, 255, 0.16),
+    0 8px 24px rgba(255, 79, 216, 0.16) !important;
+}
+
 @media (max-width: 1024px) {
   .login-container {
     padding: 0 5%;

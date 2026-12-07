@@ -2086,4 +2086,23 @@ onMounted(async () => {
 .config-select-popup {
   box-shadow: var(--lg-shadow-strong) !important;
 }
+
+/* 霓幻：主按钮改为参考稿的霓虹黑渐变 */
+html[data-theme='neon'] .config-sheet .ant-btn-primary,
+html[data-theme='neon'] .config-editor-modal .ant-btn-primary {
+  background: linear-gradient(135deg, #2a1236, #1a1024 58%, #12202a) !important;
+  border-color: rgba(255, 79, 216, 0.55) !important;
+  color: #f6f2ff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(79, 227, 255, 0.16),
+    0 8px 24px rgba(255, 79, 216, 0.16) !important;
+}
+
+html[data-theme='neon'] .config-sheet .ant-btn-primary:not(:disabled):hover,
+html[data-theme='neon'] .config-editor-modal .ant-btn-primary:not(:disabled):hover {
+  background: linear-gradient(135deg, #2a1236, #1a1024 58%, #12202a) !important;
+  border-color: rgba(79, 227, 255, 0.65) !important;
+  color: #ffffff !important;
+  filter: none;
+}
 </style>

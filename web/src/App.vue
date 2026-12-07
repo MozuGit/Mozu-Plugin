@@ -249,6 +249,31 @@ function handleMenuClick({ key }) {
   transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+.app-menu :deep(.ant-menu-item .anticon) {
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 9px;
+  font-size: 15px;
+  color: var(--lg-icon-tile-ink);
+  background: var(--lg-icon-tile-bg);
+  border: 1px solid var(--lg-icon-tile-border);
+}
+
+.app-menu :deep(.ant-menu-inline-collapsed .ant-menu-item .anticon) {
+  margin-inline-end: 0;
+}
+
+.app-menu :deep(.ant-menu-item-selected .anticon) {
+  color: var(--lg-brand-ink);
+  border-color: var(--lg-brand);
+}
+
 .app-menu :deep(.ant-menu-item:hover) {
   background: var(--lg-surface-weak) !important;
   color: var(--lg-brand) !important;

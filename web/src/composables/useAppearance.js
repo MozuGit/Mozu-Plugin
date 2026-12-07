@@ -3,13 +3,13 @@ import { computed, reactive, watch } from 'vue'
 // 面板外观偏好：主题配色、强调色、圆角与动效
 
 const STORAGE_KEY = 'mozu:panel:appearance:v1'
-const STATE_VERSION = 4
+const STATE_VERSION = 5
 
 export const THEME_PRESETS = [
   {
     id: 'brand',
     name: '启明',
-    description: '启明 · 明亮浅色',
+    description: '启智蓝 · 明亮浅色',
     mode: 'light',
     swatches: ['#FFFFFF', '#F5F7FA', '#2F80ED', '#F2994A'],
     tokens: {
@@ -44,7 +44,10 @@ export const THEME_PRESETS = [
       '--lg-aurora-blue': '47, 128, 237',
       '--lg-aurora-violet': '27, 95, 196',
       '--lg-aurora-pink': '242, 153, 74',
-      '--lg-aurora-mint': '39, 174, 96'
+      '--lg-aurora-mint': '39, 174, 96',
+      '--lg-icon-tile-bg': 'linear-gradient(135deg, #E3EEFD, #E4F5EA)',
+      '--lg-icon-tile-ink': '#1F2D3D',
+      '--lg-icon-tile-border': 'rgba(255, 255, 255, 0.72)'
     },
     primary: '#2F80ED',
     primaryDeep: '#1B5FC4',
@@ -88,7 +91,10 @@ export const THEME_PRESETS = [
       '--lg-aurora-blue': '108, 77, 255',
       '--lg-aurora-violet': '90, 59, 224',
       '--lg-aurora-pink': '255, 111, 181',
-      '--lg-aurora-mint': '196, 181, 253'
+      '--lg-aurora-mint': '196, 181, 253',
+      '--lg-icon-tile-bg': 'linear-gradient(135deg, #E9E1FF, #FFE1F0)',
+      '--lg-icon-tile-ink': '#1B1736',
+      '--lg-icon-tile-border': 'rgba(255, 255, 255, 0.72)'
     },
     primary: '#6C4DFF',
     primaryDeep: '#5A3BE0',
@@ -132,7 +138,10 @@ export const THEME_PRESETS = [
       '--lg-aurora-blue': '124, 77, 255',
       '--lg-aurora-violet': '255, 79, 216',
       '--lg-aurora-pink': '255, 140, 230',
-      '--lg-aurora-mint': '215, 255, 79'
+      '--lg-aurora-mint': '215, 255, 79',
+      '--lg-icon-tile-bg': 'linear-gradient(135deg, #2E2544, #22323A)',
+      '--lg-icon-tile-ink': '#F6F2FF',
+      '--lg-icon-tile-border': 'rgba(255, 79, 216, 0.28)'
     },
     primary: '#FF4FD8',
     primaryDeep: '#C43BA8',
@@ -165,7 +174,7 @@ export const MOTION_STYLES = [
 const AUTO_ACCENT = { id: 'auto', name: '跟随主题' }
 
 const DEFAULT_STATE = {
-  preset: 'brand',
+  preset: 'starry',
   accent: 'auto',
   corner: 'default',
   motion: 'full'
@@ -191,6 +200,7 @@ function readStoredState() {
       }
     }
     if (parsed.version !== STATE_VERSION) {
+      fallback.preset = 'starry'
       fallback.accent = 'auto'
     }
   } catch {}
@@ -223,7 +233,12 @@ function isLightColor(hex) {
 
 const state = reactive(readStoredState())
 
-const currentPreset = computed(() => THEME_PRESETS.find((item) => item.id === state.preset) || THEME_PRESETS[0])
+const currentPreset = computed(
+  () =>
+    THEME_PRESETS.find((item) => item.id === state.preset) ||
+    THEME_PRESETS.find((item) => item.id === 'starry') ||
+    THEME_PRESETS[0]
+)
 const currentAccent = computed(() => {
   if (state.accent === AUTO_ACCENT.id) {
     return { ...AUTO_ACCENT, color: currentPreset.value.primary, deep: currentPreset.value.primaryDeep }

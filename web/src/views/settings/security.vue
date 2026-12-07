@@ -767,9 +767,9 @@ onBeforeUnmount(() => {
   place-items: center;
   border-radius: 13px;
   font-size: 18px;
-  color: var(--lg-brand);
-  background: var(--lg-surface-weak);
-  border: 1px solid var(--lg-line);
+  color: var(--lg-icon-tile-ink);
+  background: var(--lg-icon-tile-bg);
+  border: 1px solid var(--lg-icon-tile-border);
   box-shadow: none;
 }
 
@@ -828,9 +828,9 @@ onBeforeUnmount(() => {
   place-items: center;
   border-radius: 18px;
   font-size: 27px;
-  color: var(--lg-brand);
-  background: var(--lg-surface-weak);
-  border: 1px solid var(--lg-line);
+  color: var(--lg-icon-tile-ink);
+  background: var(--lg-icon-tile-bg);
+  border: 1px solid var(--lg-icon-tile-border);
 }
 
 .totp-intro p {

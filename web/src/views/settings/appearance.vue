@@ -35,7 +35,7 @@
       <div class="section-body">
         <div class="preset-grid" role="radiogroup" aria-label="主题配色">
           <button
-            v-for="preset in THEME_PRESETS"
+            v-for="preset in orderedPresets"
             :key="preset.id"
             type="button"
             class="preset-tile"
@@ -195,6 +195,11 @@ import {
 
 const { appearance, preset: currentPreset, accent: currentAccent, resetAppearance } = useAppearance()
 
+const orderedPresets = [
+  ...THEME_PRESETS.filter((item) => item.id === 'starry'),
+  ...THEME_PRESETS.filter((item) => item.id !== 'starry')
+]
+
 const selectTheme = (id) => {
   if (appearance.preset === id) return
   appearance.preset = id
@@ -249,6 +254,12 @@ const handleReset = () => {
   box-shadow:
     0 0 0 1px var(--lg-brand),
     var(--lg-shadow);
+}
+
+html[data-theme='neon'] .preset-tile.active {
+  box-shadow:
+    0 0 0 1px var(--lg-brand),
+    0 0 24px rgba(255, 79, 216, 0.18);
 }
 
 html[data-mode='dark'] .preset-tile {

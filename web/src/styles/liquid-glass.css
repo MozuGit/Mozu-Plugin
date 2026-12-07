@@ -1,41 +1,45 @@
 :root {
-  --lg-bg: #ffffff;
-  --lg-surface: #f5f7fa;
+  /* 默认主题：星穹（useAppearance 挂载后会写入用户选择） */
+  --lg-bg: #f6f4fb;
+  --lg-surface: #ffffff;
   --lg-surface-strong: #ffffff;
-  --lg-surface-weak: #ffffff;
+  --lg-surface-weak: #f1ecfa;
   --lg-surface-solid: #ffffff;
-  --lg-line: #e5e9f0;
-  --lg-line-soft: #eff3f8;
-  --lg-hairline: #eff3f8;
-  --lg-text: #1f2d3d;
-  --lg-text-secondary: #6b7a8f;
-  --lg-text-muted: #a0aab8;
-  --lg-brand: #2f80ed;
-  --lg-brand-deep: #1b5fc4;
-  --lg-brand-ink: #1b5fc4;
-  --lg-brand-gradient: linear-gradient(135deg, #2f80ed 0%, #1b5fc4 100%);
+  --lg-line: #e8e1f5;
+  --lg-line-soft: #f2edfb;
+  --lg-hairline: #f2edfb;
+  --lg-text: #1b1736;
+  --lg-text-secondary: #5b5679;
+  --lg-text-muted: #9a94b7;
+  --lg-brand: #6c4dff;
+  --lg-brand-deep: #5a3be0;
+  --lg-brand-ink: #5a3be0;
+  --lg-brand-gradient: linear-gradient(135deg, #6c4dff 0%, #5a3be0 100%);
   --lg-on-primary: #ffffff;
-  --lg-accent: #f2994a;
-  --lg-accent-ink: #3a2208;
-  --lg-ok-bg: #e9f7ef;
-  --lg-ok-fg: #1e7a46;
-  --lg-warn-bg: #fdf0e5;
-  --lg-warn-fg: #a85a1a;
-  --lg-danger-bg: #fdecec;
-  --lg-danger-fg: #a62b2b;
-  --lg-neutral-bg: #f5f7fa;
-  --lg-neutral-fg: #5f6e82;
-  --lg-info-bg: #eaf2fd;
-  --lg-info-fg: #1b5fc4;
-  --lg-overlay: rgba(16, 22, 40, 0.42);
-  --lg-shadow: 0 1px 2px rgba(16, 22, 40, 0.04), 0 10px 30px rgba(16, 22, 40, 0.06);
-  --lg-shadow-strong: 0 18px 48px rgba(16, 22, 40, 0.16);
+  --lg-accent: #ff6fb5;
+  --lg-accent-ink: #2a0a18;
+  --lg-ok-bg: #e6f8f4;
+  --lg-ok-fg: #1f7a68;
+  --lg-warn-bg: #fff1dd;
+  --lg-warn-fg: #9a611a;
+  --lg-danger-bg: #ffe9ef;
+  --lg-danger-fg: #a62b4a;
+  --lg-neutral-bg: #f3f1f8;
+  --lg-neutral-fg: #6b6580;
+  --lg-info-bg: #eaeeff;
+  --lg-info-fg: #4a4ec0;
+  --lg-overlay: rgba(20, 16, 50, 0.45);
+  --lg-shadow: 0 1px 2px rgba(27, 23, 54, 0.04), 0 10px 30px rgba(27, 23, 54, 0.07);
+  --lg-shadow-strong: 0 18px 48px rgba(27, 23, 54, 0.18);
 
-  --lg-aurora-cyan: 86, 204, 242;
-  --lg-aurora-blue: 47, 128, 237;
-  --lg-aurora-violet: 27, 95, 196;
-  --lg-aurora-pink: 242, 153, 74;
-  --lg-aurora-mint: 39, 174, 96;
+  --lg-aurora-cyan: 95, 224, 255;
+  --lg-aurora-blue: 108, 77, 255;
+  --lg-aurora-violet: 90, 59, 224;
+  --lg-aurora-pink: 255, 111, 181;
+  --lg-aurora-mint: 196, 181, 253;
+  --lg-icon-tile-bg: linear-gradient(135deg, #e9e1ff, #ffe1f0);
+  --lg-icon-tile-ink: #1b1736;
+  --lg-icon-tile-border: rgba(255, 255, 255, 0.72);
 
   --lg-border: var(--lg-line);
   --lg-border-soft: var(--lg-line-soft);
@@ -533,6 +537,72 @@ html[data-mode='dark'] .lg-aurora {
 .ant-table-content::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--lg-aurora-violet), 0.5);
+}
+
+/* ---------- 霓幻：五彩斑斓的黑 ---------- */
+html[data-theme='neon'] .lg-aurora {
+  background-image:
+    radial-gradient(780px 560px at 90% -8%, rgba(255, 79, 216, 0.22), transparent 62%),
+    radial-gradient(700px 540px at 0% 106%, rgba(79, 227, 255, 0.18), transparent 60%),
+    radial-gradient(620px 500px at 52% 58%, rgba(124, 77, 255, 0.18), transparent 64%),
+    radial-gradient(480px 380px at 14% 10%, rgba(215, 255, 79, 0.08), transparent 62%);
+}
+
+html[data-theme='neon'] .lg-glass,
+html[data-theme='neon'] .ant-card,
+html[data-theme='neon'] .ant-modal-content,
+html[data-theme='neon'] .ant-drawer-content,
+html[data-theme='neon'] .ant-select-dropdown,
+html[data-theme='neon'] .ant-dropdown-menu {
+  background-image:
+    radial-gradient(140% 110% at 100% 0%, rgba(255, 79, 216, 0.08), transparent 58%),
+    radial-gradient(140% 110% at 0% 100%, rgba(79, 227, 255, 0.06), transparent 58%) !important;
+}
+
+html[data-theme='neon'] .ant-btn-primary {
+  background: linear-gradient(135deg, #2a1236, #1a1024 58%, #12202a) !important;
+  border: 1px solid rgba(255, 79, 216, 0.55) !important;
+  color: #f6f2ff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(79, 227, 255, 0.16),
+    0 8px 24px rgba(255, 79, 216, 0.16) !important;
+}
+
+html[data-theme='neon'] .ant-btn-primary:not(:disabled):hover {
+  border-color: rgba(79, 227, 255, 0.65) !important;
+  color: #ffffff !important;
+  filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(79, 227, 255, 0.22),
+    0 10px 28px rgba(255, 79, 216, 0.24) !important;
+}
+
+html[data-theme='neon'] .ant-btn-default {
+  background: rgba(34, 28, 46, 0.9) !important;
+  border-color: rgba(255, 79, 216, 0.22) !important;
+  color: #f6f2ff !important;
+}
+
+html[data-theme='neon'] .ant-btn-default:not(:disabled):hover {
+  border-color: rgba(79, 227, 255, 0.55) !important;
+  color: #4fe3ff !important;
+}
+
+html[data-theme='neon'] .pill.active {
+  background: linear-gradient(135deg, #2a1236, #1a1024 58%, #12202a);
+  color: #f6f2ff;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 79, 216, 0.55),
+    0 0 18px rgba(255, 79, 216, 0.16);
+}
+
+html[data-theme='neon'] .page-nav__tab.active {
+  background: rgba(255, 79, 216, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 79, 216, 0.35);
+}
+
+html[data-theme='neon'] .page-nav__tab.active .page-nav__icon {
+  border-color: rgba(255, 79, 216, 0.6);
 }
 
 /* ---------- 动效偏好 ---------- */
