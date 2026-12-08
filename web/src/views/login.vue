@@ -1,7 +1,7 @@
 <template>
-  <div class="login-container">
+  <div class="login-page">
     <!-- GitHub 图标 - 右上角 -->
-    <a class="github-link" href="https://github.com/MozuGit/Mozu-Plugin" target="_blank">
+    <a class="github-link" href="https://github.com/MozuGit/Mozu-Plugin" target="_blank" rel="noreferrer">
       <svg height="32" viewBox="0 0 16 16" width="32" fill="white">
         <path
           d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
@@ -9,84 +9,89 @@
       </svg>
     </a>
 
-    <!-- 左侧内容 -->
-    <div class="left-content">
-      <div class="slogan-wrapper">
-        <!-- 图片 -->
-        <div class="logo-image">
-          <img src="/Mo.png" alt="Mozu" />
+    <transition name="screen" mode="out-in">
+      <!-- 登录 -->
+      <div v-if="!showResetPanel" key="login" class="login-screen">
+        <div class="brand">
+          <img class="brand-logo" src="/Mo.png" alt="Mozu" />
+          <h1 class="brand-title">魔族陌登录</h1>
+          <p class="brand-sub">TRSS-Yunzai 修仙插件控制台</p>
         </div>
-        <!-- 字幕 -->
-        <div class="slogan">
-          <div class="main-title">Mozu-Plugin</div>
-          <div class="sub-title">适用于TRSS-Yunzai的插件，主要功能有修仙、伪造聊天、发言统计等</div>
-        </div>
-      </div>
-    </div>
 
-    <!-- 右侧登录/重置面板容器 -->
-    <div class="right-panel-wrapper">
-      <!-- 登录卡片 -->
-      <div class="login-box lg-glass lg-glass--strong" :class="{ 'fade-out': showResetPanel }">
-        <h1>魔族陌登录</h1>
-        <a-form ref="formRef" :model="form" @finish="handleLogin">
-          <a-form-item style="margin-bottom: 0">
-            <a-input-password v-model:value="form.password" placeholder="密码" size="large">
+        <a-form ref="formRef" :model="form" class="login-form" @finish="handleLogin">
+          <a-form-item class="field">
+            <a-input-password
+              v-model:value="form.password"
+              placeholder="密码"
+              size="large"
+              autocomplete="current-password"
+            >
               <template #prefix>
                 <LockOutlined />
               </template>
             </a-input-password>
           </a-form-item>
-          <a-form-item v-if="totpRequired" style="margin-bottom: 0; margin-top: 10px">
-            <a-input
-              v-model:value="form.token"
-              placeholder="6 位动态验证码"
-              maxlength="6"
-              size="large"
-              ref="totpInputRef"
-            >
-              <template #prefix>
-                <SafetyOutlined />
-              </template>
-            </a-input>
-          </a-form-item>
-          <div style="text-align: right; margin-bottom: 5px; margin-top: 0; line-height: 1">
-            <a-button type="link" @click="openResetPanel" style="padding: 0; height: auto; font-size: 14px"
-              >忘记密码</a-button
-            >
+
+          <transition name="reveal">
+            <a-form-item v-if="totpRequired" class="field">
+              <a-input
+                ref="totpInputRef"
+                v-model:value="form.token"
+                placeholder="6 位动态验证码"
+                maxlength="6"
+                size="large"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+              >
+                <template #prefix>
+                  <SafetyOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
+          </transition>
+
+          <div class="form-tools">
+            <a-button type="link" class="text-link" @click="openResetPanel">忘记密码？</a-button>
           </div>
-          <a-form-item style="margin-bottom: 0">
-            <a-button type="primary" html-type="submit" block size="large" :loading="loading" class="gold-black-btn">
+
+          <a-form-item class="field">
+            <a-button
+              type="primary"
+              html-type="submit"
+              block
+              size="large"
+              :loading="loading"
+              class="gold-black-btn submit-btn"
+            >
               登 录
             </a-button>
           </a-form-item>
         </a-form>
       </div>
 
-      <!-- 重置密码卡片 -->
-      <div class="login-box reset-panel lg-glass lg-glass--strong" :class="{ 'slide-in-right': showResetPanel }">
-        <!-- 使用相对定位容器，让标题绝对居中 -->
-        <div style="position: relative; display: flex; align-items: center; margin-bottom: 20px; height: 32px">
-          <a-button type="text" @click="closeResetPanel" style="padding: 0; position: absolute; left: 0; z-index: 1">
-            <template #icon>
-              <ArrowLeftOutlined />
-            </template>
-          </a-button>
-          <h2
-            style="margin: 0; width: 100%; text-align: center; font-size: 20px; position: absolute; left: 0; right: 0"
-          >
-            忘记密码
-          </h2>
+      <!-- 重置密码 -->
+      <div v-else key="reset" class="login-screen reset-screen">
+        <button type="button" class="back-link" @click="closeResetPanel">
+          <ArrowLeftOutlined />
+          <span>返回登录</span>
+        </button>
+
+        <div class="brand brand--reset">
+          <h1 class="brand-title">忘记密码</h1>
+          <p class="brand-sub">验证码会打印到 Yunzai 控制台日志，5 分钟内有效</p>
         </div>
-        <a-form :model="resetForm" @finish="handleResetPassword" size="default">
-          <a-form-item style="margin-bottom: 12px">
-            <div style="display: flex; gap: 8px">
+
+        <a-form :model="resetForm" class="login-form" @finish="handleResetPassword">
+          <a-form-item class="field">
+            <div class="code-row">
               <a-input
                 v-model:value="resetForm.code"
                 placeholder="验证码"
-                size="default"
-                style="flex: 1"
+                size="large"
                 maxlength="8"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                class="code-input"
                 @input="handleCodeInput"
               >
                 <template #prefix>
@@ -95,51 +100,63 @@
               </a-input>
               <a-button
                 type="primary"
+                size="large"
                 :disabled="countdown > 0 || sendingCode"
+                class="gold-black-btn code-btn"
                 @click="handleGetCode"
-                size="default"
-                class="gold-black-btn"
-                style="min-width: 110px; font-size: 13px"
               >
-                {{ countdown > 0 ? `${countdown}秒后重试` : '获取验证码' }}
+                {{ countdown > 0 ? `${countdown} 秒` : '获取验证码' }}
               </a-button>
             </div>
           </a-form-item>
-          <a-form-item style="margin-bottom: 16px">
-            <a-input-password v-model:value="resetForm.newPassword" placeholder="新密码" size="default">
+
+          <a-form-item class="field">
+            <a-input-password
+              v-model:value="resetForm.newPassword"
+              placeholder="新密码"
+              size="large"
+              autocomplete="new-password"
+            >
               <template #prefix>
                 <LockOutlined />
               </template>
             </a-input-password>
           </a-form-item>
-          <a-form-item v-if="resetTotpRequired" style="margin-bottom: 16px">
-            <a-input
-              v-model:value="resetForm.token"
-              placeholder="TOTP 动态验证码"
-              size="default"
-              maxlength="6"
-              autocomplete="one-time-code"
-            >
-              <template #prefix>
-                <SafetyCertificateOutlined />
-              </template>
-            </a-input>
-          </a-form-item>
-          <a-form-item style="margin-bottom: 0">
+
+          <transition name="reveal">
+            <a-form-item v-if="resetTotpRequired" class="field">
+              <a-input
+                v-model:value="resetForm.token"
+                placeholder="TOTP 动态验证码"
+                maxlength="6"
+                size="large"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+              >
+                <template #prefix>
+                  <SafetyCertificateOutlined />
+                </template>
+              </a-input>
+            </a-form-item>
+          </transition>
+
+          <a-form-item class="field">
             <a-button
               type="primary"
               html-type="submit"
               block
-              size="default"
+              size="large"
               :loading="resetting"
-              class="gold-black-btn"
+              class="gold-black-btn submit-btn"
             >
               重置密码
             </a-button>
           </a-form-item>
         </a-form>
       </div>
-    </div>
+    </transition>
+
+    <p class="page-foot">Mozu-Plugin · 魔族陌</p>
   </div>
 </template>
 
@@ -293,7 +310,7 @@ async function handleGetCode() {
       auth: false
     })
     if (data.success) {
-      message.success('验证码已发送')
+      message.success('验证码已生成，请查看 Yunzai 控制台日志')
       await fetchTTL()
     } else {
       message.error(data.message || '获取验证码失败')
@@ -365,18 +382,18 @@ async function hashSHA256(password) {
 </script>
 
 <style scoped>
-.login-container {
-  width: 100%;
+.login-page {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  background: transparent;
-  padding: 0 10%;
-  gap: 60px;
-  position: relative;
-  z-index: 1;
-  overflow-x: hidden;
+  justify-content: center;
+  justify-content: safe center;
+  padding: 56px 24px calc(48px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
   overflow-x: clip;
 }
 
@@ -385,155 +402,257 @@ async function hashSHA256(password) {
   top: 30px;
   right: 30px;
   z-index: 10;
-  transition: transform 0.3s ease;
-  opacity: 0.8;
+  transition:
+    transform 0.3s ease,
+    color 0.3s ease;
+  color: var(--lg-text-muted);
 }
 
 .github-link:hover {
   transform: scale(1.1);
-  opacity: 1;
+  color: var(--lg-text);
 }
 
 .github-link svg {
+  display: block;
   fill: currentColor;
-  color: var(--lg-text-muted);
-  filter: none;
-  transition: color 0.3s ease;
 }
 
-.github-link:hover svg {
-  color: var(--lg-text);
-}
-
-.left-content {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-left: 20px;
-}
-
-.slogan-wrapper {
-  width: 100%;
-  max-width: 600px;
+.login-screen {
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
+  max-width: 360px;
+  min-height: 338px;
 }
 
-.logo-image {
-  animation: slideUp 0.8s ease-out both;
-  margin-bottom: 20px;
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: fadeUp 0.5s ease-out both;
 }
 
-.logo-image img {
-  width: 200px;
-  height: 200px;
+.brand-logo {
+  width: 84px;
+  height: 84px;
   object-fit: contain;
-  border: none;
-  box-shadow: none;
+  margin-bottom: 18px;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: var(--lg-text);
+}
+
+.brand-sub {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0.3px;
+  color: var(--lg-text-muted);
+  text-wrap: balance;
+}
+
+.login-form {
+  width: 100%;
+  margin-top: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: fadeUp 0.5s ease-out 0.05s both;
+}
+
+.field {
+  margin-bottom: 0;
+}
+
+.login-form :deep(.ant-form-item) {
+  margin-bottom: 0;
+}
+
+.login-form :deep(.ant-input-affix-wrapper) {
+  height: 44px;
+  padding: 0 13px;
+  align-items: center;
+  background: var(--lg-surface-weak);
+}
+
+.login-form :deep(.ant-form-item-control-input-content > .ant-input) {
+  height: 44px;
+  padding: 0 13px;
+  background: var(--lg-surface-weak);
+}
+
+.login-form :deep(.ant-input-affix-wrapper > input.ant-input) {
+  height: auto;
+  padding: 0;
   background: transparent;
 }
 
-.slogan {
+.login-form :deep(.ant-input) {
+  font-size: 15px;
+}
+
+.login-form :deep(.ant-input-prefix) {
+  margin-inline-end: 9px;
+  color: var(--lg-text-muted);
+}
+
+.login-form :deep(.ant-btn-lg) {
+  height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.form-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}
+
+.text-link {
+  height: auto;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--lg-brand-ink);
+}
+
+.text-link:hover {
+  color: var(--lg-brand);
+}
+
+.login-form .submit-btn {
+  box-shadow: 0 8px 22px rgba(20, 16, 50, 0.14) !important;
+}
+
+html[data-theme='neon'] .login-form .submit-btn {
+  box-shadow: 0 8px 26px rgba(255, 79, 216, 0.2) !important;
+}
+
+.reset-screen {
+  align-items: stretch;
+}
+
+.back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lg-text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.back-link:hover {
+  color: var(--lg-brand-ink);
+}
+
+.brand--reset {
+  align-items: center;
   text-align: center;
-  animation: slideUp 0.8s ease-out both;
 }
 
-.slogan .main-title {
-  font-size: 48px;
-  font-weight: 700;
-  color: var(--lg-text);
-  margin-bottom: 24px;
-  letter-spacing: 4px;
-  animation: fadeIn 0.6s ease-out 0.3s both;
-}
-
-.slogan .sub-title {
-  font-size: 28px;
-  color: var(--lg-text-secondary);
-  line-height: 1.6;
+.brand--reset .brand-title {
+  font-size: 24px;
   letter-spacing: 2px;
-  text-wrap: balance;
-  animation: fadeIn 0.6s ease-out 0.6s both;
 }
 
-@keyframes slideUp {
-  0% {
+.brand--reset .brand-sub {
+  max-width: 300px;
+}
+
+.reset-screen .login-form {
+  margin-top: 28px;
+}
+
+.code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.code-row :deep(.code-input) {
+  flex: 1;
+  height: 44px;
+  min-width: 0;
+  background: var(--lg-surface-weak);
+}
+
+.code-btn {
+  flex: none;
+  min-width: 112px;
+  padding: 0 12px;
+  font-size: 13px !important;
+}
+
+.page-foot {
+  margin: 40px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  color: var(--lg-text-muted);
+}
+
+.screen-enter-active,
+.screen-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.screen-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.screen-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.reveal-enter-active,
+.reveal-leave-active {
+  overflow: hidden;
+  transition:
+    max-height 0.24s ease,
+    opacity 0.2s ease;
+}
+
+.reveal-enter-from,
+.reveal-leave-to {
+  max-height: 0;
+  opacity: 0;
+}
+
+.reveal-enter-to,
+.reveal-leave-from {
+  max-height: 50px;
+  opacity: 1;
+}
+
+@keyframes fadeUp {
+  from {
     opacity: 0;
-    transform: translateY(80px);
+    transform: translateY(8px);
   }
 
-  100% {
+  to {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-@keyframes fadeIn {
-  0% {
-    opacity: 0;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
-.right-panel-wrapper {
-  width: 400px;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.login-box {
-  width: 100%;
-  padding: 40px;
-  border-radius: var(--lg-radius-lg);
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  box-sizing: border-box;
-}
-
-.login-box:not(.reset-panel) {
-  z-index: 1;
-}
-
-.login-box:not(.reset-panel).fade-out {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.reset-panel {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  transform: translateX(100%);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 2;
-  visibility: hidden;
-}
-
-.reset-panel.slide-in-right {
-  transform: translateX(0);
-  opacity: 1;
-  pointer-events: auto;
-  visibility: visible;
-}
-
-.login-box h1 {
-  text-align: center;
-  margin-bottom: 30px;
-  color: var(--lg-text);
-  font-weight: 700;
-  letter-spacing: 2px;
-}
-
-.reset-panel h2 {
-  color: var(--lg-text);
-  font-weight: 600;
 }
 
 .gold-black-btn {
@@ -570,75 +689,85 @@ html[data-theme='neon'] .gold-black-btn {
     0 8px 24px rgba(255, 79, 216, 0.16) !important;
 }
 
-@media (max-width: 1024px) {
-  .login-container {
-    padding: 0 5%;
-    gap: 40px;
+@media (max-width: 560px) {
+  .login-page {
+    padding: 32px 20px calc(28px + env(safe-area-inset-bottom));
   }
 
-  .right-panel-wrapper {
-    width: 360px;
+  .login-screen {
+    max-width: 100%;
+    min-height: 0;
   }
 
-  .logo-image img {
-    width: 160px;
-    height: 160px;
+  .brand-logo {
+    width: 68px;
+    height: 68px;
+    margin-bottom: 14px;
   }
 
-  .slogan .main-title {
-    font-size: 40px;
+  .brand-title {
+    font-size: 23px;
+    letter-spacing: 3px;
   }
 
-  .slogan .sub-title {
-    font-size: 24px;
-  }
-}
-
-@media (max-width: 768px) {
-  .login-container {
-    flex-direction: column;
-    justify-content: center;
-    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
-    gap: 24px;
+  .brand-sub {
+    font-size: 12.5px;
   }
 
-  .right-panel-wrapper {
-    width: 100%;
-    max-width: 400px;
+  .login-form {
+    margin-top: 26px;
   }
 
-  .left-content {
-    padding-left: 0;
-    justify-content: center;
-    width: 100%;
+  .reset-screen .login-form {
+    margin-top: 22px;
   }
 
-  .logo-image {
-    margin-bottom: 12px;
+  .brand--reset .brand-title {
+    font-size: 21px;
   }
 
-  .logo-image img {
-    width: 108px;
-    height: 108px;
-  }
-
-  .slogan .main-title {
-    font-size: 30px;
-    margin-bottom: 12px;
-  }
-
-  .slogan .sub-title {
-    font-size: 18px;
+  .page-foot {
+    margin-top: 28px;
   }
 
   .github-link {
-    top: 15px;
-    right: 15px;
+    top: 16px;
+    right: 16px;
   }
 
   .github-link svg {
-    height: 28px;
-    width: 28px;
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media (max-height: 640px) {
+  .brand-logo {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 10px;
+  }
+
+  .login-form {
+    margin-top: 22px;
+  }
+
+  .page-foot {
+    margin-top: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand,
+  .login-form {
+    animation: none !important;
+  }
+
+  .screen-enter-active,
+  .screen-leave-active,
+  .reveal-enter-active,
+  .reveal-leave-active {
+    transition: none !important;
   }
 }
 </style>
