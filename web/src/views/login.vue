@@ -368,6 +368,7 @@ async function hashSHA256(password) {
 .login-container {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   background: transparent;
@@ -375,6 +376,8 @@ async function hashSHA256(password) {
   gap: 60px;
   position: relative;
   z-index: 1;
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .github-link {
@@ -451,6 +454,7 @@ async function hashSHA256(password) {
   color: var(--lg-text-secondary);
   line-height: 1.6;
   letter-spacing: 2px;
+  text-wrap: balance;
   animation: fadeIn 0.6s ease-out 0.6s both;
 }
 
@@ -594,8 +598,8 @@ html[data-theme='neon'] .gold-black-btn {
   .login-container {
     flex-direction: column;
     justify-content: center;
-    padding: 20px;
-    gap: 30px;
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    gap: 24px;
   }
 
   .right-panel-wrapper {
@@ -609,18 +613,22 @@ html[data-theme='neon'] .gold-black-btn {
     width: 100%;
   }
 
+  .logo-image {
+    margin-bottom: 12px;
+  }
+
   .logo-image img {
-    width: 120px;
-    height: 120px;
+    width: 108px;
+    height: 108px;
   }
 
   .slogan .main-title {
-    font-size: 32px;
-    margin-bottom: 16px;
+    font-size: 30px;
+    margin-bottom: 12px;
   }
 
   .slogan .sub-title {
-    font-size: 20px;
+    font-size: 18px;
   }
 
   .github-link {
