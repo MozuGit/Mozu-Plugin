@@ -80,7 +80,7 @@ import { useMobile } from './composables/useMobile'
 const router = useRouter()
 const route = useRoute()
 
-const { accentColor, primaryTextColor, onPrimaryColor, radiusToken, preset, isDark } = useAppearance()
+const { primaryColor, primaryTextColor, onPrimaryColor, radiusToken, preset, isDark } = useAppearance()
 const { isMobile } = useMobile()
 const collapsed = ref(false)
 
@@ -92,14 +92,14 @@ watch(
   { immediate: true }
 )
 
-// 强调色、圆角与明暗主题跟随外观设置
+// 主题主色、圆角与明暗主题跟随外观设置
 const themeConfig = computed(() => {
   const tokens = preset.value.tokens
   return {
     algorithm: preset.value.mode === 'dark' ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
     token: {
-      colorPrimary: accentColor.value,
-      colorInfo: accentColor.value,
+      colorPrimary: primaryColor.value,
+      colorInfo: primaryColor.value,
       colorLink: primaryTextColor.value,
       colorTextLightSolid: onPrimaryColor.value,
       colorError: tokens['--lg-danger-fg'],

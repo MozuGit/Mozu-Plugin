@@ -1,9 +1,8 @@
 import { computed, reactive, watch } from 'vue'
 
-// 面板外观偏好：主题配色、强调色、圆角与动效
+// 面板外观偏好：主题配色、圆角与动效
 
 const STORAGE_KEY = 'mozu:panel:appearance:v1'
-const STATE_VERSION = 5
 
 export const THEME_PRESETS = [
   {
@@ -149,16 +148,6 @@ export const THEME_PRESETS = [
   }
 ]
 
-export const ACCENT_COLORS = [
-  { id: 'violet', name: '紫罗兰', color: '#667eea', deep: '#764ba2' },
-  { id: 'blue', name: '海蓝', color: '#3b82f6', deep: '#2563eb' },
-  { id: 'cyan', name: '青碧', color: '#06b6d4', deep: '#0891b2' },
-  { id: 'green', name: '翡翠', color: '#10b981', deep: '#059669' },
-  { id: 'orange', name: '琥珀', color: '#f59e0b', deep: '#d97706' },
-  { id: 'pink', name: '樱花', color: '#ec4899', deep: '#be185d' },
-  { id: 'red', name: '绯红', color: '#ef4444', deep: '#b91c1c' }
-]
-
 export const CORNER_STYLES = [
   { id: 'compact', name: '紧凑', base: '8px', small: '6px', large: '14px', token: 6 },
   { id: 'default', name: '默认', base: '12px', small: '8px', large: '20px', token: 8 },
@@ -171,18 +160,14 @@ export const MOTION_STYLES = [
   { id: 'off', name: '关闭' }
 ]
 
-const AUTO_ACCENT = { id: 'auto', name: '跟随主题' }
-
 const DEFAULT_STATE = {
   preset: 'starry',
-  accent: 'auto',
   corner: 'default',
   motion: 'full'
 }
 
 const VALIDATORS = {
   preset: (value) => THEME_PRESETS.some((item) => item.id === value),
-  accent: (value) => value === AUTO_ACCENT.id || ACCENT_COLORS.some((item) => item.id === value),
   corner: (value) => CORNER_STYLES.some((item) => item.id === value),
   motion: (value) => MOTION_STYLES.some((item) => item.id === value)
 }
@@ -199,36 +184,8 @@ function readStoredState() {
         fallback[key] = parsed[key]
       }
     }
-    if (parsed.version !== STATE_VERSION) {
-      fallback.preset = 'starry'
-      fallback.accent = 'auto'
-    }
   } catch {}
   return fallback
-}
-
-function rgbTriplet(hex) {
-  const value = hex.replace('#', '')
-  const normalized =
-    value.length === 3
-      ? value
-          .split('')
-          .map((char) => char + char)
-          .join('')
-      : value
-  return [
-    parseInt(normalized.slice(0, 2), 16),
-    parseInt(normalized.slice(2, 4), 16),
-    parseInt(normalized.slice(4, 6), 16)
-  ].join(', ')
-}
-
-function isLightColor(hex) {
-  const [r, g, b] = rgbTriplet(hex)
-    .split(', ')
-    .map((channel) => Number(channel) / 255)
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return luminance > 0.5
 }
 
 const state = reactive(readStoredState())
@@ -239,51 +196,26 @@ const currentPreset = computed(
     THEME_PRESETS.find((item) => item.id === 'starry') ||
     THEME_PRESETS[0]
 )
-const currentAccent = computed(() => {
-  if (state.accent === AUTO_ACCENT.id) {
-    return { ...AUTO_ACCENT, color: currentPreset.value.primary, deep: currentPreset.value.primaryDeep }
-  }
-  return (
-    ACCENT_COLORS.find((item) => item.id === state.accent) || {
-      ...AUTO_ACCENT,
-      color: currentPreset.value.primary,
-      deep: currentPreset.value.primaryDeep
-    }
-  )
-})
 const currentCorner = computed(() => CORNER_STYLES.find((item) => item.id === state.corner) || CORNER_STYLES[1])
 
 function applyAppearance() {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   const preset = currentPreset.value
-  const accent = currentAccent.value
   const corner = currentCorner.value
 
   for (const [key, value] of Object.entries(preset.tokens)) {
     root.style.setProperty(key, value)
   }
 
-  const brandInk =
-    state.accent === AUTO_ACCENT.id
-      ? preset.tokens['--lg-brand-ink']
-      : preset.mode === 'dark'
-        ? accent.color
-        : accent.deep
-
-  root.style.setProperty('--lg-brand', accent.color)
-  root.style.setProperty('--lg-brand-deep', accent.deep)
-  root.style.setProperty('--lg-brand-ink', brandInk)
-  root.style.setProperty('--lg-brand-gradient', `linear-gradient(135deg, ${accent.color} 0%, ${accent.deep} 100%)`)
-
-  const onPrimary =
-    state.accent === AUTO_ACCENT.id ? preset.onPrimary : isLightColor(accent.color) ? '#0A0610' : '#FFFFFF'
-  root.style.setProperty('--lg-on-primary', onPrimary)
-
-  if (state.accent !== AUTO_ACCENT.id) {
-    root.style.setProperty('--lg-aurora-violet', rgbTriplet(accent.color))
-    root.style.setProperty('--lg-aurora-cyan', rgbTriplet(accent.deep))
-  }
+  root.style.setProperty('--lg-brand', preset.primary)
+  root.style.setProperty('--lg-brand-deep', preset.primaryDeep)
+  root.style.setProperty('--lg-brand-ink', preset.tokens['--lg-brand-ink'])
+  root.style.setProperty(
+    '--lg-brand-gradient',
+    `linear-gradient(135deg, ${preset.primary} 0%, ${preset.primaryDeep} 100%)`
+  )
+  root.style.setProperty('--lg-on-primary', preset.onPrimary)
 
   root.style.setProperty('--lg-radius', corner.base)
   root.style.setProperty('--lg-radius-sm', corner.small)
@@ -297,7 +229,7 @@ function applyAppearance() {
 
 function persistAppearance() {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, version: STATE_VERSION }))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   } catch {}
 }
 
@@ -309,25 +241,10 @@ export function useAppearance() {
   return {
     appearance: state,
     preset: currentPreset,
-    accent: currentAccent,
     corner: currentCorner,
-    accentColor: computed(() => currentAccent.value.color),
-    primaryColor: computed(() => currentAccent.value.color),
-    primaryTextColor: computed(() =>
-      state.accent === AUTO_ACCENT.id
-        ? currentPreset.value.tokens['--lg-brand-ink']
-        : currentPreset.value.mode === 'dark'
-          ? currentAccent.value.color
-          : currentAccent.value.deep
-    ),
-    onPrimaryColor: computed(() =>
-      state.accent === AUTO_ACCENT.id
-        ? currentPreset.value.onPrimary
-        : isLightColor(currentAccent.value.color)
-          ? '#0A0610'
-          : '#FFFFFF'
-    ),
-    previewTokens: computed(() => currentPreset.value.tokens),
+    primaryColor: computed(() => currentPreset.value.primary),
+    primaryTextColor: computed(() => currentPreset.value.tokens['--lg-brand-ink']),
+    onPrimaryColor: computed(() => currentPreset.value.onPrimary),
     isDark: computed(() => currentPreset.value.mode === 'dark'),
     radiusToken: computed(() => currentCorner.value.token),
     resetAppearance

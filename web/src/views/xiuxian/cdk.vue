@@ -2,194 +2,150 @@
   <div class="cdk-container">
     <a-card title="兑换码操作" :bordered="false">
       <div class="toolbar">
-        <a-space :size="[8, 8]" wrap>
-          <a-button type="primary" @click="showAddModal">
-            <template #icon>
-              <plus-outlined />
-            </template>
-            <span class="btn-text">添加兑换码</span>
-          </a-button>
-          <a-button danger :disabled="selectedRowKeys.length === 0" @click="showBatchDeleteModal">
-            <template #icon>
-              <delete-outlined />
-            </template>
-            <span class="btn-text">批量删除</span>
-          </a-button>
-        </a-space>
-        <span v-if="isUpdating" class="update-hint">
-          <sync-outlined spin /> <span class="hint-text">更新中...</span>
-        </span>
+        <div class="toolbar__row">
+          <a-space :size="[8, 8]" wrap>
+            <a-button type="primary" @click="showAddModal">
+              <template #icon>
+                <plus-outlined />
+              </template>
+              <span class="btn-text">添加兑换码</span>
+            </a-button>
+            <a-button danger :disabled="selectedRowKeys.length === 0" @click="showBatchDeleteModal">
+              <template #icon>
+                <delete-outlined />
+              </template>
+              <span class="btn-text">批量删除</span>
+            </a-button>
+          </a-space>
+
+          <div class="toolbar__meta">
+            <a-checkbox v-if="visibleCards.length > 0" :checked="allPageSelected" :indeterminate="somePageSelected"
+              @change="toggleSelectAll">
+              {{ pageCount > 1 ? '全选本页' : '全选' }}
+            </a-checkbox>
+            <span v-if="selectedRowKeys.length > 0" class="selected-count">
+              已选 {{ selectedRowKeys.length }} 个
+              <span v-if="hiddenSelectedCount > 0" class="selected-count__hint">
+                （{{ hiddenSelectedCount }} 个不在当前筛选）
+              </span>
+            </span>
+            <span v-if="isUpdating" class="update-hint">
+              <sync-outlined spin /> <span class="hint-text">更新中...</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="toolbar__row toolbar__filters">
+          <a-input-search v-model:value="keyword" class="filter-search" placeholder="搜索兑换码或使用人" allow-clear />
+          <a-select v-model:value="quickFilter" :options="quickFilterOptions" class="filter-select" />
+          <a-select v-model:value="sortKey" :options="sortOptions" class="filter-select" />
+          <span class="result-count">共 {{ visibleCards.length }} 个</span>
+        </div>
       </div>
 
-      <a-table
-        :columns="tableColumns"
-        :data-source="cdkList"
-        :loading="loading && cdkList.length === 0"
-        :row-selection="rowSelection"
-        :pagination="false"
-        :locale="tableLocale"
-        row-key="name"
-        class="cdk-table"
-        :scroll="{ x: 1200 }"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'genera'">
-            <a-tag :color="record.genera ? 'green' : 'default'">
-              {{ record.genera ? '通用' : '专属' }}
-            </a-tag>
-          </template>
-          <template v-if="column.key === 'forceSetting'">
-            <span class="status-icon">{{ record.forceSetting ? '✅' : '❌' }}</span>
-          </template>
-          <template v-if="column.key === 'usedStatus'">
-            <template v-if="record.genera">
-              <a-tag :color="record.useIdList && record.useIdList.length > 0 ? 'red' : 'blue'">
-                {{ record.useIdList && record.useIdList.length > 0 ? `${record.useIdList.length}人使用` : '未使用' }}
-              </a-tag>
-            </template>
-            <template v-else>
-              <a-tag :color="record.useStatus === 1 ? 'red' : 'blue'">
-                {{ record.useStatus === 1 ? '已使用' : '未使用' }}
-              </a-tag>
-            </template>
-          </template>
-          <template v-if="column.key === 'usedInfo'">
-            <div v-if="record.genera">
-              <span v-if="record.useIdList && record.useIdList.length > 0"> {{ record.useIdList.length }}人使用 </span>
-              <span v-else class="text-muted">未使用</span>
-            </div>
-            <div v-else>
-              <template v-if="record.useStatus === 1">
-                <div class="used-info-detail">
-                  <div>使用人: {{ record.useId }}</div>
-                  <div>时间: {{ formatTime(record.useTime) }}</div>
-                </div>
-              </template>
-              <span v-else class="text-muted">未使用</span>
-            </div>
-          </template>
-          <template v-if="column.key === 'cultList'">
-            <span class="list-text">{{
-              Array.isArray(record.cultList) ? record.cultList.join(', ') : record.cultList || '-'
-            }}</span>
-          </template>
-          <template v-if="column.key === 'lsList'">
-            <span class="list-text">{{
-              Array.isArray(record.lsList) ? record.lsList.join(', ') : record.lsList || '-'
-            }}</span>
-          </template>
-          <template v-if="column.key === 'action'">
-            <a-space :size="[4, 4]" class="action-space">
-              <a-button type="link" size="small" @click="showEditModal(record)" class="action-btn">
-                <template #icon>
-                  <edit-outlined />
-                </template>
-                <span class="action-text">修改</span>
-              </a-button>
-              <a-button type="link" danger size="small" @click="showDeleteModal(record)" class="action-btn">
-                <template #icon>
-                  <delete-outlined />
-                </template>
-                <span class="action-text">删除</span>
-              </a-button>
-            </a-space>
-          </template>
-        </template>
-      </a-table>
+      <div v-if="loading && cdkList.length === 0" class="cdk-card-grid">
+        <div v-for="n in 4" :key="n" class="cdk-card cdk-card--skeleton">
+          <a-skeleton active :paragraph="{ rows: 2 }" />
+        </div>
+      </div>
 
-      <div class="mobile-cdk-list">
-        <a-card
-          v-for="record in cdkList"
-          :key="record.name"
-          class="cdk-mobile-card"
-          :class="{ 'selected-card': selectedRowKeys.includes(record.name) }"
-        >
-          <div class="mobile-card-header">
-            <a-checkbox
-              :checked="selectedRowKeys.includes(record.name)"
-              @change="(e) => toggleMobileSelection(record.name, e.target.checked)"
-            />
-            <span class="mobile-cdk-name">{{ record.name }}</span>
-            <a-tag :color="record.genera ? 'green' : 'orange'" class="mobile-type-tag">
-              {{ record.genera ? '通用' : '专属' }}
-            </a-tag>
-          </div>
+      <a-empty v-else-if="cdkList.length === 0" class="cdk-empty" description="暂无兑换码">
+        <a-button type="primary" @click="showAddModal">
+          <template #icon>
+            <plus-outlined />
+          </template>
+          添加兑换码
+        </a-button>
+      </a-empty>
 
-          <a-descriptions :column="2" size="small" class="mobile-descriptions">
-            <a-descriptions-item label="强制设置">
-              <span class="status-icon">{{ record.forceSetting ? '✅' : '❌' }}</span>
-            </a-descriptions-item>
-            <a-descriptions-item label="使用状态">
-              <template v-if="record.genera">
-                <a-tag :color="record.useIdList && record.useIdList.length > 0 ? 'red' : 'blue'">
-                  {{ record.useIdList && record.useIdList.length > 0 ? `${record.useIdList.length}人使用` : '未使用' }}
+      <a-empty v-else-if="visibleCards.length === 0" class="cdk-empty" description="没有符合条件的兑换码">
+        <a-button @click="resetFilters">清除筛选</a-button>
+      </a-empty>
+
+      <div v-else class="cdk-card-grid">
+        <article v-for="record in pagedCards" :key="record.name" class="cdk-card"
+          :class="{ 'selected-card': selectedRowKeys.includes(record.name) }">
+          <header class="cdk-card__head">
+            <a-checkbox :checked="selectedRowKeys.includes(record.name)" :aria-label="`选择 ${record.name}`"
+              @change="(e) => toggleSelection(record.name, e.target.checked)" />
+
+            <div class="cdk-card__identity">
+              <span class="cdk-card__name" :title="record.name">{{ record.name }}</span>
+              <div class="cdk-card__tags">
+                <a-tag :color="record.genera ? 'green' : 'orange'" class="cdk-tag">
+                  {{ record.genera ? '通用' : '专属' }}
                 </a-tag>
-              </template>
-              <template v-else>
-                <a-tag :color="record.useStatus === 1 ? 'red' : 'blue'">
-                  {{ record.useStatus === 1 ? '已使用' : '未使用' }}
-                </a-tag>
-              </template>
-            </a-descriptions-item>
+                <a-tooltip v-if="record.forceSetting" title="强制设置已开启">
+                  <a-tag color="purple" class="cdk-tag">强制</a-tag>
+                </a-tooltip>
+              </div>
+            </div>
 
-            <a-descriptions-item label="使用信息" :span="2">
-              <div v-if="record.genera">
-                <span v-if="record.useIdList && record.useIdList.length > 0">
-                  {{ record.useIdList.length }}人使用
+            <div class="cdk-card__actions">
+              <a-tooltip title="修改">
+                <a-button type="text" size="small" class="card-action" aria-label="修改兑换码"
+                  @click="showEditModal(record)">
+                  <template #icon>
+                    <edit-outlined />
+                  </template>
+                </a-button>
+              </a-tooltip>
+              <a-tooltip title="删除">
+                <a-button type="text" danger size="small" class="card-action" aria-label="删除兑换码"
+                  @click="showDeleteModal(record)">
+                  <template #icon>
+                    <delete-outlined />
+                  </template>
+                </a-button>
+              </a-tooltip>
+            </div>
+          </header>
+
+          <div class="cdk-card__meta">
+            <div class="cdk-card__meta-row">
+              <span class="cdk-card__label">使用情况</span>
+              <div class="cdk-card__value">
+                <a-tag :color="record.used ? 'red' : 'blue'" class="cdk-tag">{{ record.statusText }}</a-tag>
+                <span v-if="record.usageDetail" class="cdk-card__detail" :title="record.usageDetail">
+                  {{ record.usageDetail }}
                 </span>
-                <span v-else class="text-muted">未使用</span>
               </div>
-              <div v-else-if="record.useStatus === 1">
-                <div>使用人: {{ record.useId }}</div>
-                <div>时间: {{ formatTime(record.useTime) }}</div>
+            </div>
+
+            <div class="cdk-card__meta-row">
+              <span class="cdk-card__label">奖励</span>
+              <div class="cdk-card__value cdk-card__rewards">
+                <template v-if="record.rewards.length > 0">
+                  <span v-for="(reward, index) in record.rewards" :key="`${reward.type}-${index}`" class="reward-chip"
+                    :class="`reward-chip--${reward.type}`">
+                    {{ reward.label }}
+                  </span>
+                </template>
+                <span v-else class="cdk-card__empty">无奖励</span>
               </div>
-              <span v-else class="text-muted">未使用</span>
-            </a-descriptions-item>
-
-            <a-descriptions-item label="修为" :span="2">
-              <span class="list-text">{{
-                Array.isArray(record.cultList) ? record.cultList.join(', ') : record.cultList || '-'
-              }}</span>
-            </a-descriptions-item>
-            <a-descriptions-item label="灵石" :span="2">
-              <span class="list-text">{{
-                Array.isArray(record.lsList) ? record.lsList.join(', ') : record.lsList || '-'
-              }}</span>
-            </a-descriptions-item>
-          </a-descriptions>
-
-          <div class="mobile-card-actions">
-            <a-button type="link" size="small" @click="showEditModal(record)" class="action-btn">
-              <edit-outlined /> 修改
-            </a-button>
-            <a-button type="link" danger size="small" @click="showDeleteModal(record)" class="action-btn">
-              <delete-outlined /> 删除
-            </a-button>
+            </div>
           </div>
-        </a-card>
+        </article>
+      </div>
+
+      <div v-if="showPagination" class="cdk-pagination">
+        <span class="pagination-summary">
+          第 {{ pageRange.start }}-{{ pageRange.end }} 条，共 {{ visibleCards.length }} 条
+        </span>
+        <div class="pagination-actions">
+          <a-pagination v-if="pageCount > 1" :current="activePage" :page-size="pageSize" :total="visibleCards.length"
+            :locale="paginationLocale" :simple="isMobile" :show-size-changer="false" @change="handlePageChange" />
+          <a-select v-if="!isMobile" :value="pageSize" :options="pageSizeSelectOptions" class="page-size-select"
+            aria-label="每页条数" @change="handlePageSizeSelect" />
+        </div>
       </div>
     </a-card>
 
-    <a-modal
-      v-model:visible="modalVisible"
-      :title="isEdit ? '修改兑换码' : '添加兑换码'"
-      :ok-text="isEdit ? '修改' : '添加'"
-      cancel-text="取消"
-      @ok="handleSubmit"
-      @cancel="handleCancel"
-      :confirm-loading="submitLoading"
-      :width="isMobile ? '95%' : '800px'"
-      :body-style="{ padding: isMobile ? '16px' : '24px' }"
-    >
-      <a-form
-        ref="formRef"
-        :model="formState"
-        :rules="formRules"
-        :label-col="isMobile ? { span: 24 } : { span: 6 }"
-        :wrapper-col="isMobile ? { span: 24 } : { span: 18 }"
-        :label-align="isMobile ? 'left' : 'right'"
-      >
+    <a-modal v-model:visible="modalVisible" :title="isEdit ? '修改兑换码' : '添加兑换码'" :ok-text="isEdit ? '修改' : '添加'"
+      cancel-text="取消" @ok="handleSubmit" @cancel="handleCancel" :confirm-loading="submitLoading"
+      :width="isMobile ? '95%' : '800px'" :body-style="{ padding: isMobile ? '16px' : '24px' }">
+      <a-form ref="formRef" :model="formState" :rules="formRules" :label-col="isMobile ? { span: 24 } : { span: 6 }"
+        :wrapper-col="isMobile ? { span: 24 } : { span: 18 }" :label-align="isMobile ? 'left' : 'right'">
         <a-form-item label="兑换码" name="name">
           <a-input v-model:value="formState.name" placeholder="请输入兑换码" :disabled="isEdit" />
         </a-form-item>
@@ -206,21 +162,13 @@
         </a-form-item>
 
         <a-form-item label="修为" name="cultList">
-          <a-textarea
-            v-model:value="cultListText"
-            placeholder="请输入修为值，每行一个"
-            :rows="isMobile ? 3 : 4"
-            @change="handleCultListChange"
-          />
+          <a-textarea v-model:value="cultListText" placeholder="请输入修为值，每行一个" :rows="isMobile ? 3 : 4"
+            @change="handleCultListChange" />
         </a-form-item>
 
         <a-form-item label="灵石" name="lsList">
-          <a-textarea
-            v-model:value="lsListText"
-            placeholder="请输入灵石值，每行一个"
-            :rows="isMobile ? 3 : 4"
-            @change="handleLsListChange"
-          />
+          <a-textarea v-model:value="lsListText" placeholder="请输入灵石值，每行一个" :rows="isMobile ? 3 : 4"
+            @change="handleLsListChange" />
         </a-form-item>
 
         <template v-if="isEdit">
@@ -229,14 +177,8 @@
           <template v-if="formState.genera">
             <a-form-item label="使用记录" :wrapper-col="isMobile ? { span: 24 } : { span: 18 }">
               <div class="usage-management-inline">
-                <a-table
-                  :columns="usageTableColumns"
-                  :data-source="editUsageList"
-                  :pagination="false"
-                  size="small"
-                  bordered
-                  v-if="editUsageList.length > 0"
-                >
+                <a-table :columns="usageTableColumns" :data-source="editUsageList" :pagination="false" size="small"
+                  bordered v-if="editUsageList.length > 0">
                   <template #bodyCell="{ column, record, index }">
                     <template v-if="column.key === 'index'">
                       {{ index + 1 }}
@@ -271,13 +213,8 @@
                 <a-input v-model:value="singleUseForm.useId" placeholder="请输入使用人ID" />
               </a-form-item>
               <a-form-item label="使用时间">
-                <a-date-picker
-                  v-model:value="singleUseForm.useTime"
-                  show-time
-                  format="YYYY-MM-DD HH:mm:ss"
-                  placeholder="选择使用时间"
-                  style="width: 100%"
-                />
+                <a-date-picker v-model:value="singleUseForm.useTime" show-time format="YYYY-MM-DD HH:mm:ss"
+                  placeholder="选择使用时间" style="width: 100%" />
               </a-form-item>
             </template>
           </template>
@@ -285,30 +222,13 @@
       </a-form>
     </a-modal>
 
-    <a-modal
-      v-model:visible="deleteUsageModalVisible"
-      title="确认删除使用记录"
-      ok-text="确认删除"
-      cancel-text="取消"
-      @ok="confirmDeleteUsage"
-      @cancel="deleteUsageModalVisible = false"
-      :width="isMobile ? '95%' : '500px'"
-    >
+    <a-modal v-model:visible="deleteUsageModalVisible" title="确认删除使用记录" ok-text="确认删除" cancel-text="取消"
+      @ok="confirmDeleteUsage" @cancel="deleteUsageModalVisible = false" :width="isMobile ? '95%' : '500px'">
       <div class="delete-usage-content">
-        <a-alert
-          message="删除确认"
-          description="您确定要删除这条使用记录吗？此操作不可恢复！"
-          type="warning"
-          show-icon
-          :closable="false"
-          style="margin-bottom: 16px"
-        />
-        <a-descriptions
-          :column="1"
-          bordered
-          size="small"
-          v-if="deleteUsageTarget !== null && editUsageList[deleteUsageTarget]"
-        >
+        <a-alert message="删除确认" description="您确定要删除这条使用记录吗？此操作不可恢复！" type="warning" show-icon :closable="false"
+          style="margin-bottom: 16px" />
+        <a-descriptions :column="1" bordered size="small"
+          v-if="deleteUsageTarget !== null && editUsageList[deleteUsageTarget]">
           <a-descriptions-item label="使用人ID">
             <span class="user-id-text">{{ editUsageList[deleteUsageTarget].userId }}</span>
           </a-descriptions-item>
@@ -319,51 +239,25 @@
       </div>
     </a-modal>
 
-    <a-modal
-      v-model:visible="addUsageModalVisible"
-      title="添加使用记录"
-      ok-text="确认添加"
-      cancel-text="取消"
-      @ok="confirmAddUsage"
-      @cancel="addUsageModalVisible = false"
-      :width="isMobile ? '95%' : '500px'"
-    >
+    <a-modal v-model:visible="addUsageModalVisible" title="添加使用记录" ok-text="确认添加" cancel-text="取消" @ok="confirmAddUsage"
+      @cancel="addUsageModalVisible = false" :width="isMobile ? '95%' : '500px'">
       <a-form :model="newUsageForm" :label-col="{ span: 6 }" :wrapper-col="{ span: 18 }">
         <a-form-item label="使用人ID" required>
           <a-input v-model:value="newUsageForm.userId" placeholder="请输入使用人ID" />
         </a-form-item>
         <a-form-item label="使用时间" required>
-          <a-date-picker
-            v-model:value="newUsageForm.useTime"
-            show-time
-            format="YYYY-MM-DD HH:mm:ss"
-            placeholder="选择使用时间"
-            style="width: 100%"
-          />
+          <a-date-picker v-model:value="newUsageForm.useTime" show-time format="YYYY-MM-DD HH:mm:ss"
+            placeholder="选择使用时间" style="width: 100%" />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal
-      v-model:visible="deleteModalVisible"
-      title="确认删除"
-      ok-text="确认删除"
-      cancel-text="取消"
-      @ok="confirmDelete"
-      @cancel="cancelDelete"
-      :confirm-loading="deleteLoading"
-      :width="isMobile ? '95%' : '500px'"
-      :body-style="{ padding: isMobile ? '12px' : '24px' }"
-    >
+    <a-modal v-model:visible="deleteModalVisible" title="确认删除" ok-text="确认删除" cancel-text="取消" @ok="confirmDelete"
+      @cancel="cancelDelete" :confirm-loading="deleteLoading" :width="isMobile ? '95%' : '500px'"
+      :body-style="{ padding: isMobile ? '12px' : '24px' }">
       <div class="delete-confirm-content">
-        <a-alert
-          message="删除确认"
-          description="您确定要删除以下兑换码吗？此操作不可恢复！"
-          type="warning"
-          show-icon
-          :closable="false"
-          style="margin-bottom: 16px"
-        />
+        <a-alert message="删除确认" description="您确定要删除以下兑换码吗？此操作不可恢复！" type="warning" show-icon :closable="false"
+          style="margin-bottom: 16px" />
         <a-descriptions :column="isMobile ? 1 : 2" bordered size="small" class="delete-descriptions">
           <a-descriptions-item label="兑换码">
             <a-tag color="red">{{ deleteTarget?.name }}</a-tag>
@@ -398,36 +292,16 @@
       </div>
     </a-modal>
 
-    <a-modal
-      v-model:visible="batchDeleteModalVisible"
-      title="确认批量删除"
-      :ok-text="isMobile ? `删除(${selectedRowKeys.length})` : '确认删除'"
-      cancel-text="取消"
-      @ok="confirmBatchDelete"
-      @cancel="cancelBatchDelete"
-      :confirm-loading="batchDeleteLoading"
-      :width="isMobile ? '95%' : '800px'"
-      :body-style="{ padding: isMobile ? '12px' : '24px' }"
-    >
+    <a-modal v-model:visible="batchDeleteModalVisible" title="确认批量删除"
+      :ok-text="isMobile ? `删除(${selectedRowKeys.length})` : '确认删除'" cancel-text="取消" @ok="confirmBatchDelete"
+      @cancel="cancelBatchDelete" :confirm-loading="batchDeleteLoading" :width="isMobile ? '95%' : '800px'"
+      :body-style="{ padding: isMobile ? '12px' : '24px' }">
       <div class="delete-confirm-content">
-        <a-alert
-          :message="`即将删除 ${selectedRowKeys.length} 个兑换码`"
-          description="此操作不可恢复，请仔细核对以下兑换码信息！"
-          type="error"
-          show-icon
-          :closable="false"
-          style="margin-bottom: 16px"
-        />
+        <a-alert :message="`即将删除 ${selectedRowKeys.length} 个兑换码`" description="此操作不可恢复，请仔细核对以下兑换码信息！" type="error"
+          show-icon :closable="false" style="margin-bottom: 16px" />
 
-        <a-table
-          v-if="!isMobile"
-          :columns="batchDeleteTableColumns"
-          :data-source="batchDeleteList"
-          :pagination="false"
-          size="small"
-          :scroll="{ y: 300 }"
-          bordered
-        >
+        <a-table v-if="!isMobile" :columns="batchDeleteTableColumns" :data-source="batchDeleteList" :pagination="false"
+          size="small" :scroll="{ y: 300 }" bordered>
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'genera'">
               <a-tag :color="record.genera ? 'green' : 'orange'" size="small">
@@ -447,7 +321,9 @@
               </template>
             </template>
             <template v-if="column.key === 'forceSetting'">
-              <span>{{ record.forceSetting ? '✅' : '❌' }}</span>
+              <a-tag :color="record.forceSetting ? 'purple' : 'default'" size="small">
+                {{ record.forceSetting ? '强制' : '普通' }}
+              </a-tag>
             </template>
             <template v-if="column.key === 'cultList'">
               <span>{{ record.cultList?.length ? record.cultList.join(', ') : '-' }}</span>
@@ -468,7 +344,7 @@
               <span class="delete-label">类型：</span>
               <a-tag :color="record.genera ? 'green' : 'orange'" size="small">{{
                 record.genera ? '通用' : '专属'
-              }}</a-tag>
+                }}</a-tag>
             </div>
             <div class="delete-card-item">
               <span class="delete-label">使用状态：</span>
@@ -503,21 +379,20 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { PlusOutlined, EditOutlined, DeleteOutlined, SyncOutlined } from '@ant-design/icons-vue'
+import zhCNPagination from 'ant-design-vue/es/vc-pagination/locale/zh_CN'
 import dayjs from 'dayjs'
 import { request } from '../../api/http'
 import { useAuthGuard } from '../../composables/useAuthGuard'
 import { useVisibilityRefresh } from '../../composables/useVisibilityRefresh'
 import { useSessionCache } from '../../composables/useSessionCache'
 import { useMobile } from '../../composables/useMobile'
-import { createTableLocale } from '../../constants/table'
 
 const { ensureAuth } = useAuthGuard()
 const { read: getCachedData, write: setCachedData } = useSessionCache('xiuxian_cdk_list_cache')
 const { isMobile } = useMobile()
-const tableLocale = createTableLocale()
 
 const usageTableColumns = [
   {
@@ -677,89 +552,181 @@ const cdkList = ref([])
 const selectedRowKeys = ref([])
 const isUpdating = ref(false)
 
-const tableColumns = [
-  {
-    title: '兑换码',
-    dataIndex: 'name',
-    key: 'name',
-    width: 120,
-    ellipsis: true,
-    sorter: (a, b) => a.name.localeCompare(b.name),
-    sortDirections: ['ascend', 'descend']
-  },
-  {
-    title: '类型',
-    key: 'genera',
-    width: 80,
-    align: 'center',
-    sorter: (a, b) => (a.genera === b.genera ? 0 : a.genera ? -1 : 1),
-    sortDirections: ['ascend', 'descend']
-  },
-  {
-    title: '强制设置',
-    key: 'forceSetting',
-    width: 90,
-    align: 'center',
-    sorter: (a, b) => (a.forceSetting === b.forceSetting ? 0 : a.forceSetting ? -1 : 1),
-    sortDirections: ['ascend', 'descend']
-  },
-  {
-    title: '使用状态',
-    key: 'usedStatus',
-    width: 100,
-    align: 'center'
-  },
-  {
-    title: '使用信息',
-    key: 'usedInfo',
-    width: 180
-  },
-  {
-    title: '修为',
-    key: 'cultList',
-    width: 150,
-    ellipsis: true,
-    sorter: (a, b) => {
-      const aStr = Array.isArray(a.cultList) ? a.cultList.join(',') : ''
-      const bStr = Array.isArray(b.cultList) ? b.cultList.join(',') : ''
-      return aStr.localeCompare(bStr)
-    },
-    sortDirections: ['ascend', 'descend']
-  },
-  {
-    title: '灵石',
-    key: 'lsList',
-    width: 150,
-    ellipsis: true,
-    sorter: (a, b) => {
-      const aStr = Array.isArray(a.lsList) ? a.lsList.join(',') : ''
-      const bStr = Array.isArray(b.lsList) ? b.lsList.join(',') : ''
-      return aStr.localeCompare(bStr)
-    },
-    sortDirections: ['ascend', 'descend']
-  },
-  {
-    title: '操作',
-    key: 'action',
-    width: 150,
-    align: 'center',
-    fixed: 'right'
-  }
+const keyword = ref('')
+const quickFilter = ref('all')
+const sortKey = ref('default')
+const currentPage = ref(1)
+const pageSize = ref(12)
+const paginationLocale = zhCNPagination
+const pageSizeOptions = [12, 24, 48]
+const pageSizeSelectOptions = pageSizeOptions.map((size) => ({ value: size, label: `${size} 条/页` }))
+
+const quickFilterOptions = [
+  { value: 'all', label: '全部兑换码' },
+  { value: 'unused', label: '未使用' },
+  { value: 'used', label: '已使用' },
+  { value: 'genera', label: '通用' },
+  { value: 'exclusive', label: '专属' }
 ]
 
-const rowSelection = computed(() => {
-  if (isMobile.value) {
-    return null
+const sortOptions = [
+  { value: 'default', label: '默认排序' },
+  { value: 'nameAsc', label: '兑换码 A → Z' },
+  { value: 'nameDesc', label: '兑换码 Z → A' },
+  { value: 'type', label: '通用优先' },
+  { value: 'force', label: '强制优先' },
+  { value: 'cult', label: '按修为' },
+  { value: 'ls', label: '按灵石' }
+]
+
+const formatTime = (timestamp) => {
+  if (!timestamp) return '-'
+  const time = typeof timestamp === 'string' ? parseInt(timestamp) : timestamp
+  if (isNaN(time)) return '-'
+  return dayjs.unix(time).format('YYYY-MM-DD HH:mm:ss')
+}
+
+const normalizeRewardList = (value) => {
+  if (Array.isArray(value)) return value.filter((item) => item !== '' && item !== null && item !== undefined)
+  if (value === '' || value === null || value === undefined) return []
+  return [value]
+}
+
+const formatRewardValue = (value) => {
+  const numeric = Number(value)
+  if (value === '' || value === null || Number.isNaN(numeric)) return String(value)
+  return numeric >= 0 ? `+${numeric}` : `${numeric}`
+}
+
+const getRewardChips = (record) => {
+  const chips = []
+  for (const value of normalizeRewardList(record.cultList)) {
+    chips.push({ type: 'cult', label: `修为 ${formatRewardValue(value)}` })
   }
-  return {
-    selectedRowKeys: selectedRowKeys.value,
-    onChange: (keys) => {
-      selectedRowKeys.value = keys
-    }
+  for (const value of normalizeRewardList(record.lsList)) {
+    chips.push({ type: 'ls', label: `灵石 ${formatRewardValue(value)}` })
   }
+  return chips
+}
+
+const isUsed = (record) =>
+  record.genera ? Array.isArray(record.useIdList) && record.useIdList.length > 0 : record.useStatus === 1
+
+const getStatusText = (record) => {
+  if (!isUsed(record)) return '未使用'
+  return record.genera ? `${record.useIdList.length} 人使用` : '已使用'
+}
+
+const getUsageDetail = (record) => {
+  if (!isUsed(record) || record.genera) return ''
+  const parts = []
+  if (record.useId) parts.push(`使用人 ${record.useId}`)
+  if (record.useTime) parts.push(formatTime(record.useTime))
+  return parts.join(' · ')
+}
+
+const sortCards = (list) => {
+  const sorted = [...list]
+  switch (sortKey.value) {
+    case 'nameAsc':
+      sorted.sort((a, b) => a.name.localeCompare(b.name))
+      break
+    case 'nameDesc':
+      sorted.sort((a, b) => b.name.localeCompare(a.name))
+      break
+    case 'type':
+      sorted.sort((a, b) => (a.genera === b.genera ? 0 : a.genera ? -1 : 1))
+      break
+    case 'force':
+      sorted.sort((a, b) => (a.forceSetting === b.forceSetting ? 0 : a.forceSetting ? -1 : 1))
+      break
+    case 'cult':
+      sorted.sort((a, b) =>
+        normalizeRewardList(a.cultList).join(',').localeCompare(normalizeRewardList(b.cultList).join(','))
+      )
+      break
+    case 'ls':
+      sorted.sort((a, b) =>
+        normalizeRewardList(a.lsList).join(',').localeCompare(normalizeRewardList(b.lsList).join(','))
+      )
+      break
+    default:
+      break
+  }
+  return sorted
+}
+
+const matchesQuickFilter = (record) => {
+  switch (quickFilter.value) {
+    case 'unused':
+      return !isUsed(record)
+    case 'used':
+      return isUsed(record)
+    case 'genera':
+      return record.genera
+    case 'exclusive':
+      return !record.genera
+    default:
+      return true
+  }
+}
+
+const matchesKeyword = (record, value) => {
+  if (!value) return true
+  const haystack = [record.name, record.useId, ...(record.useIdList || [])].join(' ').toLowerCase()
+  return haystack.includes(value)
+}
+
+const visibleCards = computed(() => {
+  const value = keyword.value.trim().toLowerCase()
+  const list = cdkList.value.filter((record) => matchesQuickFilter(record) && matchesKeyword(record, value))
+  return sortCards(list).map((record) => ({
+    ...record,
+    used: isUsed(record),
+    statusText: getStatusText(record),
+    usageDetail: getUsageDetail(record),
+    rewards: getRewardChips(record)
+  }))
 })
 
-const toggleMobileSelection = (name, checked) => {
+const pageCount = computed(() => Math.max(1, Math.ceil(visibleCards.value.length / pageSize.value)))
+
+const showPagination = computed(
+  () => visibleCards.value.length > 0 && (pageCount.value > 1 || pageSize.value !== pageSizeOptions[0])
+)
+
+const activePage = computed(() => Math.min(Math.max(currentPage.value, 1), pageCount.value))
+
+const pagedCards = computed(() => {
+  const start = (activePage.value - 1) * pageSize.value
+  return visibleCards.value.slice(start, start + pageSize.value)
+})
+
+const pageRange = computed(() => {
+  if (visibleCards.value.length === 0) return { start: 0, end: 0 }
+  const start = (activePage.value - 1) * pageSize.value + 1
+  const end = Math.min(activePage.value * pageSize.value, visibleCards.value.length)
+  return { start, end }
+})
+
+const filteredKeys = computed(() => visibleCards.value.map((record) => record.name))
+
+const pageKeys = computed(() => pagedCards.value.map((record) => record.name))
+
+const allPageSelected = computed(
+  () => pageKeys.value.length > 0 && pageKeys.value.every((key) => selectedRowKeys.value.includes(key))
+)
+
+const somePageSelected = computed(() => {
+  const selectedOnPage = pageKeys.value.filter((key) => selectedRowKeys.value.includes(key)).length
+  return selectedOnPage > 0 && selectedOnPage < pageKeys.value.length
+})
+
+const hiddenSelectedCount = computed(
+  () => selectedRowKeys.value.filter((key) => !filteredKeys.value.includes(key)).length
+)
+
+const toggleSelection = (name, checked) => {
   if (checked) {
     if (!selectedRowKeys.value.includes(name)) {
       selectedRowKeys.value = [...selectedRowKeys.value, name]
@@ -769,15 +736,50 @@ const toggleMobileSelection = (name, checked) => {
   }
 }
 
-const handleTableChange = (pag, filters, sorter) => {
-  console.log('排序变化:', sorter)
+const toggleSelectAll = (event) => {
+  if (event.target.checked) {
+    selectedRowKeys.value = Array.from(new Set([...selectedRowKeys.value, ...pageKeys.value]))
+  } else {
+    selectedRowKeys.value = selectedRowKeys.value.filter((key) => !pageKeys.value.includes(key))
+  }
 }
 
-const formatTime = (timestamp) => {
-  if (!timestamp) return '-'
-  const time = typeof timestamp === 'string' ? parseInt(timestamp) : timestamp
-  if (isNaN(time)) return '-'
-  return dayjs.unix(time).format('YYYY-MM-DD HH:mm:ss')
+const handlePageChange = (page) => {
+  currentPage.value = page
+}
+
+const handlePageSizeSelect = (size) => {
+  pageSize.value = Number(size)
+  currentPage.value = 1
+}
+
+watch([keyword, quickFilter, sortKey], () => {
+  currentPage.value = 1
+})
+
+watch(
+  () => visibleCards.value.length,
+  () => {
+    if (currentPage.value > pageCount.value) {
+      currentPage.value = pageCount.value
+    }
+  }
+)
+
+watch(pageSize, () => {
+  currentPage.value = 1
+})
+
+watch(isMobile, (mobile) => {
+  if (mobile) {
+    pageSize.value = pageSizeOptions[0]
+  }
+})
+
+const resetFilters = () => {
+  keyword.value = ''
+  quickFilter.value = 'all'
+  sortKey.value = 'default'
 }
 
 const handleGeneraChange = (checked) => {
@@ -843,6 +845,7 @@ const fetchCdkList = async (silent = false) => {
       parsedList = data.map((cdk) => parseCdkValue(cdk))
     }
     cdkList.value = parsedList
+    selectedRowKeys.value = selectedRowKeys.value.filter((key) => parsedList.some((item) => item.name === key))
     setCachedData(parsedList)
   } catch (error) {
     if (error.message !== '未授权') {
@@ -1110,9 +1113,15 @@ onMounted(() => {
 }
 
 .toolbar {
-  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--lg-hairline);
+}
+
+.toolbar__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1120,13 +1129,42 @@ onMounted(() => {
   gap: 12px;
 }
 
-.cdk-table {
-  margin-top: 16px;
+.toolbar__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.used-info-detail {
-  font-size: 12px;
-  line-height: 1.5;
+.toolbar__filters {
+  justify-content: flex-start;
+}
+
+.selected-count {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--lg-brand-ink);
+}
+
+.selected-count__hint {
+  font-weight: 400;
+  color: var(--lg-text-muted);
+}
+
+.filter-search {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+
+.filter-select {
+  width: 142px;
+}
+
+.result-count {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--lg-text-muted);
+  white-space: nowrap;
 }
 
 .usage-management-inline {
@@ -1153,50 +1191,221 @@ onMounted(() => {
   padding: 8px 0;
 }
 
-.mobile-cdk-list {
-  display: none;
+.cdk-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 14px;
+  align-items: stretch;
 }
 
-.cdk-mobile-card {
-  margin-bottom: 12px;
-  border-radius: 8px;
+.cdk-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--lg-line);
+  border-radius: var(--lg-radius);
+  background: var(--lg-surface-strong);
+  box-shadow: var(--lg-shadow);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
 
-.cdk-mobile-card.selected-card {
+.cdk-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--lg-aurora-violet), 0.35);
+  box-shadow: var(--lg-shadow-strong);
+}
+
+.cdk-card.selected-card {
   border-color: var(--lg-brand);
-  background-color: rgba(var(--lg-aurora-violet), 0.08);
+  background:
+    linear-gradient(rgba(var(--lg-aurora-violet), 0.06), rgba(var(--lg-aurora-violet), 0.06)), var(--lg-surface-strong);
+  box-shadow:
+    0 0 0 1px var(--lg-brand),
+    var(--lg-shadow);
 }
 
-.mobile-card-header {
+html[data-theme='neon'] .cdk-card.selected-card {
+  box-shadow:
+    0 0 0 1px var(--lg-brand),
+    0 0 24px rgba(255, 79, 216, 0.18);
+}
+
+.cdk-card--skeleton {
+  gap: 0;
+}
+
+.cdk-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cdk-card__head :deep(.ant-checkbox-wrapper) {
+  flex: none;
+  margin-top: 1px;
+}
+
+.toolbar__meta :deep(.ant-checkbox-inner),
+.cdk-card__head :deep(.ant-checkbox-inner) {
+  border-color: rgba(var(--lg-aurora-violet), 0.55);
+}
+
+.cdk-card__identity {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--lg-line);
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
 
-.mobile-cdk-name {
-  font-size: 16px;
-  font-weight: 500;
+.cdk-card__name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
   color: var(--lg-text);
-  flex: 1;
 }
 
-.mobile-type-tag {
-  flex-shrink: 0;
-}
-
-.mobile-descriptions {
-  margin-bottom: 12px;
-}
-
-.mobile-card-actions {
+.cdk-card__tags {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cdk-tag {
+  margin-inline-end: 0;
+  font-weight: 500;
+}
+
+.cdk-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin-left: auto;
+}
+
+.card-action {
+  width: 32px;
+  height: 32px;
+}
+
+.cdk-card__meta {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--lg-line);
+  padding-top: 12px;
+  border-top: 1px dashed var(--lg-line);
+}
+
+.cdk-card__meta-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cdk-card__label {
+  flex: none;
+  width: 56px;
+  font-size: 12.5px;
+  line-height: 22px;
+  color: var(--lg-text-muted);
+}
+
+.cdk-card__value {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  line-height: 22px;
+}
+
+.cdk-card__detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--lg-text-secondary);
+}
+
+.cdk-card__rewards {
+  gap: 6px;
+}
+
+.reward-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.reward-chip--cult {
+  color: var(--lg-info-fg);
+  background: var(--lg-info-bg);
+  border-color: rgba(var(--lg-aurora-violet), 0.22);
+}
+
+.reward-chip--ls {
+  color: var(--lg-warn-fg);
+  background: var(--lg-warn-bg);
+  border-color: rgba(250, 173, 20, 0.22);
+}
+
+.cdk-card__empty {
+  font-size: 12.5px;
+  color: var(--lg-text-muted);
+}
+
+.cdk-empty {
+  padding: 36px 0;
+}
+
+.cdk-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--lg-line);
+}
+
+.pagination-summary {
+  font-size: 12.5px;
+  color: var(--lg-text-muted);
+}
+
+.pagination-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.page-size-select {
+  width: 112px;
 }
 
 .mobile-delete-list {
@@ -1236,61 +1445,64 @@ onMounted(() => {
   padding: 8px 0;
 }
 
-.action-space {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.action-btn {
-  padding: 4px 8px;
-}
-
-.action-text {
-  margin-left: 4px;
-}
-
-.status-icon {
-  font-size: 16px;
-}
-
-.list-text {
-  word-break: break-all;
-}
-
-.text-muted {
-  color: #999;
-  font-size: 12px;
-}
-
 @media screen and (max-width: 768px) {
-  .cdk-table {
-    display: none;
-  }
-
-  .mobile-cdk-list {
-    display: block;
-    margin-top: 16px;
+  .cdk-card-grid {
+    grid-template-columns: 1fr;
   }
 
   .toolbar {
-    flex-direction: column;
+    gap: 10px;
+  }
+
+  .toolbar__row {
     align-items: flex-start;
   }
 
-  .btn-text {
-    display: inline;
+  .toolbar__meta {
+    margin-left: auto;
   }
 
-  .hint-text {
-    display: inline;
+  .filter-search {
+    flex: 1 1 100%;
+    max-width: none;
   }
 
-  .action-text {
-    display: none;
+  .filter-select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 
-  .action-btn {
-    padding: 4px;
+  .result-count {
+    margin-left: 0;
+  }
+
+  .cdk-card {
+    padding: 14px;
+  }
+
+  .card-action {
+    width: 36px;
+    height: 36px;
+  }
+
+  .cdk-card__label {
+    width: 52px;
+  }
+
+  .cdk-card__head :deep(.ant-checkbox-wrapper) {
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+  }
+
+  .cdk-pagination {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .pagination-summary {
+    width: 100%;
   }
 
   :deep(.ant-modal) {
@@ -1336,16 +1548,6 @@ onMounted(() => {
   }
 }
 
-@media screen and (min-width: 769px) {
-  .mobile-cdk-list {
-    display: none;
-  }
-
-  .cdk-table {
-    display: block;
-  }
-}
-
 @media screen and (min-width: 769px) and (max-width: 1024px) {
   :deep(.ant-modal) {
     max-width: 90%;
@@ -1356,43 +1558,8 @@ onMounted(() => {
   overflow-x: auto;
 }
 
-:deep(.ant-table) {
-  min-width: 600px;
-}
-
-:deep(.ant-table-thead > tr > th:last-child),
-:deep(.ant-table-tbody > tr > td:last-child) {
-  position: sticky;
-  right: 0;
-  background: var(--lg-surface-strong);
-  z-index: 2;
-  box-shadow: -2px 0 12px rgba(0, 0, 0, 0.05);
-}
-
-:deep(.ant-table-thead > tr > th:last-child) {
-  z-index: 3;
-  background: var(--lg-surface-weak);
-}
-
-:deep(.ant-table-tbody > tr:hover > td:last-child) {
-  background: rgba(var(--lg-aurora-cyan), 0.24);
-}
-
-:deep(.ant-table-row-selected > td:last-child) {
-  background: rgba(var(--lg-aurora-violet), 0.26);
-}
-
-:deep(.ant-table-row-selected:hover > td:last-child) {
-  background: rgba(var(--lg-aurora-violet), 0.34);
-}
-
 :deep(.ant-tag) {
   font-weight: 500;
-}
-
-:deep(.ant-table-body) {
-  max-height: 300px;
-  overflow-y: auto;
 }
 
 @media screen and (max-width: 768px) {
@@ -1420,13 +1587,6 @@ onMounted(() => {
 
   :deep(.ant-switch) {
     min-width: 44px;
-  }
-
-  .action-btn,
-  :deep(.ant-checkbox-wrapper) {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
   }
 }
 </style>

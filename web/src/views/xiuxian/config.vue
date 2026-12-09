@@ -443,15 +443,15 @@ import { useMobile } from '../../composables/useMobile'
 
 const { ensureAuth } = useAuthGuard()
 const { isMobile } = useMobile()
-const { accentColor, primaryTextColor, onPrimaryColor, preset } = useAppearance()
+const { primaryColor, primaryTextColor, onPrimaryColor, preset } = useAppearance()
 
 const configTheme = computed(() => {
   const tokens = preset.value.tokens
   return {
     algorithm: preset.value.mode === 'dark' ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
     token: {
-      colorPrimary: accentColor.value,
-      colorInfo: accentColor.value,
+      colorPrimary: primaryColor.value,
+      colorInfo: primaryColor.value,
       colorLink: primaryTextColor.value,
       colorTextLightSolid: onPrimaryColor.value,
       colorBgBase: tokens['--lg-bg'],

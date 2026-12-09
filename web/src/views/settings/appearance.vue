@@ -66,55 +66,6 @@
     <section class="panel-section lg-glass">
       <div class="section-head">
         <span class="section-icon">
-          <HighlightOutlined />
-        </span>
-        <div class="section-head__copy">
-          <h3>强调色</h3>
-          <p>默认跟随主题主色，也可以单独覆盖按钮、链接与高亮状态</p>
-        </div>
-        <span class="section-note">
-          当前：{{ appearance.accent === 'auto' ? `${currentPreset.name} · 跟随主题` : currentAccent.name }}
-        </span>
-      </div>
-
-      <div class="section-body">
-        <div class="swatch-row" role="radiogroup" aria-label="强调色">
-          <button
-            type="button"
-            class="swatch swatch--auto"
-            :class="{ active: appearance.accent === 'auto' }"
-            :style="{ '--swatch-color': currentPreset.primary, '--swatch-deep': currentPreset.primaryDeep }"
-            role="radio"
-            :aria-checked="appearance.accent === 'auto'"
-            aria-label="跟随主题"
-            title="跟随主题"
-            @click="appearance.accent = 'auto'"
-          >
-            <span class="swatch__fill" />
-            <CheckOutlined v-if="appearance.accent === 'auto'" class="swatch__check" />
-          </button>
-          <button
-            v-for="accentOption in ACCENT_COLORS"
-            :key="accentOption.id"
-            type="button"
-            class="swatch"
-            :class="{ active: appearance.accent === accentOption.id }"
-            :style="{ '--swatch-color': accentOption.color, '--swatch-deep': accentOption.deep }"
-            role="radio"
-            :aria-checked="appearance.accent === accentOption.id"
-            :aria-label="accentOption.name"
-            @click="appearance.accent = accentOption.id"
-          >
-            <span class="swatch__fill" />
-            <CheckOutlined v-if="appearance.accent === accentOption.id" class="swatch__check" />
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel-section lg-glass">
-      <div class="section-head">
-        <span class="section-icon">
           <SkinOutlined />
         </span>
         <div class="section-head__copy">
@@ -180,20 +131,13 @@ import { message } from 'ant-design-vue'
 import {
   BgColorsOutlined,
   CheckOutlined,
-  HighlightOutlined,
   InfoCircleOutlined,
   ReloadOutlined,
   SkinOutlined
 } from '@ant-design/icons-vue'
-import {
-  ACCENT_COLORS,
-  CORNER_STYLES,
-  MOTION_STYLES,
-  THEME_PRESETS,
-  useAppearance
-} from '../../composables/useAppearance'
+import { CORNER_STYLES, MOTION_STYLES, THEME_PRESETS, useAppearance } from '../../composables/useAppearance'
 
-const { appearance, preset: currentPreset, accent: currentAccent, resetAppearance } = useAppearance()
+const { appearance, preset: currentPreset, resetAppearance } = useAppearance()
 
 const orderedPresets = [
   ...THEME_PRESETS.filter((item) => item.id === 'starry'),
@@ -203,7 +147,6 @@ const orderedPresets = [
 const selectTheme = (id) => {
   if (appearance.preset === id) return
   appearance.preset = id
-  appearance.accent = 'auto'
 }
 
 const handleReset = () => {
@@ -339,65 +282,6 @@ html[data-mode='dark'] .preset-tile {
   box-shadow: none;
 }
 
-/* 强调色 */
-.swatch-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.swatch {
-  position: relative;
-  width: 38px;
-  height: 38px;
-  padding: 3px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  background: transparent;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.swatch:hover {
-  transform: translateY(-2px) scale(1.04);
-}
-
-.swatch.active {
-  border-color: var(--lg-brand);
-  box-shadow: 0 0 0 3px rgba(var(--lg-aurora-violet), 0.12);
-}
-
-.swatch__fill {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--swatch-color), var(--swatch-deep));
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.35),
-    0 2px 6px rgba(16, 22, 40, 0.16);
-}
-
-.swatch--auto .swatch__fill::after {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-
-.swatch__check {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 14px;
-  height: 14px;
-  color: #fff;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
-}
-
 @media (max-width: 768px) {
   .reset-btn {
     height: 34px;
@@ -425,15 +309,6 @@ html[data-mode='dark'] .preset-tile {
 
   .preset-desc {
     font-size: 10.5px;
-  }
-
-  .swatch-row {
-    gap: 10px;
-  }
-
-  .swatch {
-    width: 36px;
-    height: 36px;
   }
 }
 
