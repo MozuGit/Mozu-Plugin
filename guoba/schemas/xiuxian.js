@@ -1615,17 +1615,19 @@ export default [
 ]
 
 function getRealmList() {
-  const realms = Config.xiuxian.Realm.Realms
-  return realms.map((realm, index) => ({
-    label: realm.name,
-    value: index + 1
-  }))
+  const realms = Array.isArray(Config.xiuxian?.Realm?.Realms) ? Config.xiuxian.Realm.Realms : []
+  return realms.flatMap((realm, index) =>
+    realm && typeof realm === 'object' && typeof realm.name === 'string'
+      ? [{ label: realm.name, value: index + 1 }]
+      : []
+  )
 }
 
 function getSecretRealmList() {
-  const secretRealms = Config.xiuxian.drop.secretRealms
-  return secretRealms.map((secretRealm, index) => ({
-    label: secretRealm.name,
-    value: index + 1
-  }))
+  const secretRealms = Array.isArray(Config.xiuxian?.drop?.secretRealms) ? Config.xiuxian.drop.secretRealms : []
+  return secretRealms.flatMap((secretRealm, index) =>
+    secretRealm && typeof secretRealm === 'object' && typeof secretRealm.name === 'string'
+      ? [{ label: secretRealm.name, value: index + 1 }]
+      : []
+  )
 }

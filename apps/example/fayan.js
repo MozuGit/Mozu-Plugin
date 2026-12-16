@@ -1,5 +1,19 @@
 import Redis from '#Redis'
 import Config from '#Config'
+import { stripSelfPrefix } from '../../model/QQBot/interface.js'
+
+/**
+ * 去掉展示/发送用 ID 的机器人自身前缀
+ * @param {object} e 事件对象
+ * @param {unknown} value 需要展示的 ID
+ * @returns {string}
+ */
+function displayId(e, value) {
+  if (Array.isArray(value)) value = value[0]
+  const selfId = String(e?.self_id ?? e?.bot?.uin ?? '')
+  const sep = typeof e?.bot?.adapter?.sep === 'string' ? e.bot.adapter.sep : ''
+  return stripSelfPrefix(value, selfId, sep)
+}
 
 export class MozuFayan extends plugin {
   constructor() {
@@ -51,7 +65,7 @@ export class MozuFayan extends plugin {
       if (['QQBot'].includes(e?.bot?.adapter?.name) && Config.example.fayan.sendMarkdown) {
         msg.push(
           [
-            '<@' + this.e.user_id.replace(this.e.self_id + ':', '') + '>',
+            '<@' + displayId(this.e, this.e.user_id) + '>',
             '***',
             '**本群发言榜' + type + '**',
             '>数据仅供参考  请以实际发言为准',
@@ -89,7 +103,7 @@ export class MozuFayan extends plugin {
     if (['QQBot'].includes(e?.bot?.adapter?.name) && Config.example.fayan.sendMarkdown) {
       msg.push(
         [
-          '<@' + this.e.user_id.replace(this.e.self_id + ':', '') + '>',
+          '<@' + displayId(this.e, this.e.user_id) + '>',
           '***',
           '**本群发言榜' + type + '**',
           '>数据仅供参考  请以实际发言为准',
@@ -138,9 +152,7 @@ export class MozuFayan extends plugin {
     await pipeline.exec()
     if (['QQBot'].includes(e?.bot?.adapter?.name) && Config.example.fayan.sendMarkdown) {
       const message = segment.markdown(
-        ['<@' + this.e.user_id.replace(`${this.e.self_id}:`, '') + '>', '***', '**已清除本群所有发言**', '***'].join(
-          '\n'
-        )
+        ['<@' + displayId(this.e, this.e.user_id) + '>', '***', '**已清除本群所有发言**', '***'].join('\n')
       )
       const Button = segment.button(
         [{ text: '清除本群发言', input: '清除本群发言' }],
@@ -167,7 +179,7 @@ export class MozuFayan extends plugin {
       if (['QQBot'].includes(e?.bot?.adapter?.name) && Config.example.fayan.sendMarkdown) {
         const message = segment.markdown(
           [
-            '<@' + this.e.user_id.replace(`${this.e.self_id}:`, '') + '>',
+            '<@' + displayId(this.e, this.e.user_id) + '>',
             '***',
             '**未获取到艾特数据**',
             '>正确格式：清除发言 @123',
@@ -195,10 +207,10 @@ export class MozuFayan extends plugin {
     if (['QQBot'].includes(e?.bot?.adapter?.name) && Config.example.fayan.sendMarkdown) {
       const message = segment.markdown(
         [
-          '<@' + this.e.user_id.replace(`${this.e.self_id}:`, '') + '>',
+          '<@' + displayId(this.e, this.e.user_id) + '>',
           '***',
           '**清除发言成功**',
-          '>已清除 <@' + AtQQ.replace(`${this.e.self_id}:`, '') + '> 的发言记录',
+          '>已清除 <@' + displayId(this.e, AtQQ) + '> 的发言记录',
           '***'
         ].join('\n')
       )
@@ -212,7 +224,7 @@ export class MozuFayan extends plugin {
       )
       await this.e.reply([message, Button])
     } else {
-      await this.e.reply('已清除 ' + segment.at(AtQQ) + ' 的发言记录')
+      await this.e.reply('已清除 ' + segment.at(displayId(this.e, AtQQ)) + ' 的发言记录')
     }
   }
 }

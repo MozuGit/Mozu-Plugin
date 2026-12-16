@@ -27,9 +27,14 @@ return { tonumber(id), created }
 `
 })
 
-const PLAYER_INFO_KEY = 'Mozu:xiuxian:playerInfo' //玩家信息KEY
-const PLAYER_BAG_KEY = 'Mozu:xiuxian:playerBag' //玩家背包KEY
-const SECT_INFO_KEY = 'Mozu:xiuxian:sectInfo' //宗门信息KEY
+//玩家信息KEY
+const PLAYER_INFO_KEY = 'Mozu:xiuxian:playerInfo'
+//玩家背包KEY
+const PLAYER_BAG_KEY = 'Mozu:xiuxian:playerBag'
+//宗门信息KEY
+const SECT_INFO_KEY = 'Mozu:xiuxian:sectInfo'
+//兑换码生成/删除/使用互斥锁
+const XIUXIAN_CDK_LOCK_KEY = 'Mozu:xiuxian:lock:cdks'
 
 export default {
   /**
@@ -107,9 +112,20 @@ export default {
     signNum = parseInt(signNum, 10) || 0
     retreatStartTime = parseInt(retreatStartTime, 10) || 0
     sectId = parseInt(sectId, 10) || 0
-    arts = JSON.parse(arts || '[]')
-    sroot = Config.xiuxian.sroot.sroot.find((s) => s.id == sroot)
-    titles = JSON.parse(titles || '[]')
+    try {
+      const parsedArts = JSON.parse(arts || '[]')
+      arts = Array.isArray(parsedArts) ? parsedArts : []
+    } catch {
+      arts = []
+    }
+    const srootList = Array.isArray(Config.xiuxian?.sroot?.sroot) ? Config.xiuxian.sroot.sroot : []
+    sroot = srootList.find((s) => s.id == sroot)
+    try {
+      const parsedTitles = JSON.parse(titles || '[]')
+      titles = Array.isArray(parsedTitles) ? parsedTitles.filter((item) => item && typeof item === 'object') : []
+    } catch {
+      titles = []
+    }
     titleIndex = parseInt(titleIndex, 10) || -1
     const title =
       titleIndex !== -1
@@ -145,7 +161,7 @@ export default {
 
     let sectInfo
     if (sectId !== 0) {
-      sectInfo = await this.getSectInfo(sectId)
+      sectInfo = (await this.getSectInfo(sectId)) || { id: 0 }
     } else {
       sectInfo = {
         id: 0
@@ -251,19 +267,27 @@ export default {
       '宗门经验',
       '宗门等级'
     )
-    const nextExp = Config.xiuxian.sect.sect_level[level]?.up_exp || 0
+    let memberList = []
+    if (members) {
+      try {
+        const parsed = JSON.parse(members)
+        if (Array.isArray(parsed)) memberList = parsed
+      } catch {}
+    }
+    const sectLevels = Array.isArray(Config.xiuxian?.sect?.sect_level) ? Config.xiuxian.sect.sect_level : []
+    const parsedLevel = parseInt(level, 10) || 1
+    const levelNum = Math.min(Math.max(parsedLevel, 1), Math.max(sectLevels.length, 1))
+    const nextExp = sectLevels[levelNum]?.up_exp || 0
+    const levelConfig = sectLevels[levelNum - 1] || {}
     return {
       id: sectId,
-      name,
-      desc,
-      member: JSON.parse(members).length,
-      owner,
-      exp,
-      level,
-      max:
-        Config.xiuxian.sect.sect_level.length > parseInt(level, 10)
-          ? Config.xiuxian.sect.sect_level[level - 1].memberMax
-          : Config.xiuxian.sect.sect_level[Config.xiuxian.sect.sect_level.length - 1].memberMax,
+      name: name ?? '',
+      desc: desc ?? '',
+      member: memberList.length,
+      owner: owner ?? '',
+      exp: exp ?? '0',
+      level: String(levelNum),
+      max: levelConfig.memberMax ?? 0,
       nextExp
     }
   },
@@ -278,16 +302,23 @@ export default {
     let [cult, realm, sroot, arts] = await Redis.hmget(key, '修为', '境界', '灵根', '功法列表')
     cult = parseInt(cult, 10)
     realm = parseInt(realm, 10) || 0.75
-    arts = JSON.parse(arts || '[]')
-    const artsMap = new Map(Config.xiuxian.drop.arts.map((art) => [art.id, art]))
+    try {
+      const parsedArts = JSON.parse(arts || '[]')
+      arts = Array.isArray(parsedArts) ? parsedArts : []
+    } catch {
+      arts = []
+    }
+    const artsList = Array.isArray(Config.xiuxian?.drop?.arts) ? Config.xiuxian.drop.arts : []
+    const srootList = Array.isArray(Config.xiuxian?.sroot?.sroot) ? Config.xiuxian.sroot.sroot : []
+    const artsMap = new Map(artsList.map((art) => [art.id, art]))
     const addition =
       arts.reduce((addition, id) => {
         const art = artsMap.get(id)
         return addition + (art ? art.addition : 0)
-      }, 0) + (Config.xiuxian.sroot.sroot.find((s) => s.id == sroot)?.addition || 0)
+      }, 0) + (srootList.find((s) => s.id == sroot)?.addition || 0)
     let power = Math.floor(evaluate(Config.xiuxian.xiuxian.powerFormula, { cult: cult, realm: realm }))
     if (addition) power = Math.floor(power + power * (addition / 100))
-    if (cult > 5000) {
+    if (cult >= 5000) {
       Redis.zadd('Mozu:xiuxian:random:pvp', power, id)
     } else {
       Redis.zrem('Mozu:xiuxian:random:pvp', id)
@@ -720,20 +751,20 @@ export default {
     const cultA = parseInt(await Redis.hget(`${PLAYER_INFO_KEY}:${id}`, '修为'), 10)
     const cultB = parseInt(await Redis.hget(`${PLAYER_INFO_KEY}:${id2}`, '修为'), 10)
     if (isAWin) {
-      Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
+      await Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
         修为: cultA + cultAddA,
         切磋冷却: Math.floor(Date.now() / 1000)
       })
-      Redis.hmset(`${PLAYER_INFO_KEY}:${id2}`, {
+      await Redis.hmset(`${PLAYER_INFO_KEY}:${id2}`, {
         修为: cultB - cultAddB,
         被切磋冷却: Math.floor(Date.now() / 1000)
       })
     } else {
-      Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
+      await Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
         修为: cultA - cultAddA,
         切磋冷却: Math.floor(Date.now() / 1000)
       })
-      Redis.hmset(`${PLAYER_INFO_KEY}:${id2}`, {
+      await Redis.hmset(`${PLAYER_INFO_KEY}:${id2}`, {
         修为: cultB + cultAddB,
         被切磋冷却: Math.floor(Date.now() / 1000)
       })
@@ -786,20 +817,46 @@ export default {
         }
       }
     }
+    const now = Math.floor(Date.now() / 1000)
     const result = await Redis.zrange('Mozu:xiuxian:random:pvp', 0, -1, 'WITHSCORES')
     const self_power = await this.getPower(id)
-    const playerEntries = []
+    const candidates = []
     for (let i = 0; i < result.length; i += 2) {
-      if (parseInt(result[i], 10) !== id) {
-        playerEntries.push(parseInt(result[i], 10))
-        playerEntries.push(parseInt(result[i + 1], 10))
-      }
+      const candidateId = parseInt(result[i], 10)
+      if (!Number.isInteger(candidateId) || candidateId === id) continue
+      const score = parseInt(result[i + 1], 10)
+      if (!Number.isFinite(score)) continue
+      candidates.push({ id: candidateId, score })
     }
-    if (!playerEntries.length) {
+    if (!candidates.length) {
       return {
         event: 'player_lack'
       }
     }
+    const checkPipeline = Redis.pipeline()
+    for (const candidate of candidates) {
+      checkPipeline.hmget(`${PLAYER_INFO_KEY}:${candidate.id}`, '修为', '闭关时间', '被切磋冷却')
+    }
+    const checkResults = await checkPipeline.exec()
+    const canBypassCd = isMaster && Config.xiuxian.setting.master_no_cd
+    const eligible = candidates.filter((candidate, index) => {
+      const data = checkResults[index]?.[1]
+      if (!Array.isArray(data)) return false
+      const [cultRaw, retreatRaw, defCdRaw] = data
+      const targetCult = parseInt(cultRaw, 10) || 0
+      const targetRetreat = parseInt(retreatRaw, 10) || 0
+      const targetDefCd = parseInt(defCdRaw, 10) || 0
+      if (targetRetreat !== 0) return false
+      if (targetCult < 5000) return false
+      if (now - targetDefCd <= Config.xiuxian.xiuxian.pvp.def_cd && !canBypassCd) return false
+      return true
+    })
+    if (!eligible.length) {
+      return {
+        event: 'player_lack'
+      }
+    }
+    const playerEntries = eligible.flatMap((candidate) => [candidate.id, candidate.score])
     let randomPlayer = null
     let left = 0
     let right = playerEntries.length / 2 - 1
@@ -876,6 +933,11 @@ export default {
       const randomIndex = Math.floor(Math.random() * playersInRange.length)
       selectedPlayer = playersInRange[randomIndex]
     }
+    if (!selectedPlayer || !Number.isFinite(selectedPlayer.score)) {
+      return {
+        event: 'player_lack'
+      }
+    }
     const baseWinRate = self_power / (self_power + selectedPlayer.score)
     const randomFactor = 0.95 + Math.random() * 0.1
     let finalWinRate = baseWinRate * randomFactor
@@ -906,8 +968,7 @@ export default {
         被切磋冷却: Math.floor(Date.now() / 1000)
       })
     }
-    this.getPower(id)
-    this.getPower(selectedPlayer.id) //刷新战力
+    await Promise.all([this.getPower(id), this.getPower(selectedPlayer.id)]) //刷新战力
     return {
       event: 'pvp_end',
       data: {
@@ -1204,20 +1265,39 @@ export default {
     }
     let pills = []
     let arts = []
-    Redis.hset(`${PLAYER_INFO_KEY}:${id}`, '灵石', ls - secretRealmInfo.cost_ls * count)
+    const pillPool = Array.isArray(secretRealmInfo.pills) ? secretRealmInfo.pills.filter(Boolean) : []
+    const artPool = Array.isArray(secretRealmInfo.arts) ? secretRealmInfo.arts.filter(Boolean) : []
+    const dropRateRaw = Number(secretRealmInfo.drop_rate)
+    const dropRate = Number.isFinite(dropRateRaw) ? Math.min(100, Math.max(0, dropRateRaw)) : 0
+    const cost = secretRealmInfo.cost_ls * count
+    const newLs = ls - cost
     for (let i = 0; i < count; i++) {
-      if (crypto.randomInt(1, 101) <= secretRealmInfo.drop_rate) {
-        if (crypto.randomInt(1, 101) <= 70) {
-          pills.push(secretRealmInfo.pills[crypto.randomInt(0, secretRealmInfo.pills.length)])
-        } else {
-          arts.push(secretRealmInfo.arts[crypto.randomInt(0, secretRealmInfo.arts.length)])
-        }
+      if (crypto.randomInt(1, 101) > dropRate) continue
+      const preferPill = crypto.randomInt(1, 101) <= 70
+      if (preferPill && pillPool.length) {
+        pills.push(pillPool[crypto.randomInt(0, pillPool.length)])
+      } else if (artPool.length) {
+        arts.push(artPool[crypto.randomInt(0, artPool.length)])
+      } else if (pillPool.length) {
+        pills.push(pillPool[crypto.randomInt(0, pillPool.length)])
       }
     }
+    const playerKey = `${PLAYER_INFO_KEY}:${id}`
+    const bagKey = `${PLAYER_BAG_KEY}:${id}`
     if (pills.length !== 0 || arts.length !== 0) {
-      let [pillsData, artsData] = await Redis.hmget(`${PLAYER_BAG_KEY}:${id}`, '丹药', '功法')
-      pillsData = JSON.parse(pillsData || '[]')
-      artsData = JSON.parse(artsData || '[]')
+      const bagType = await Redis.type(bagKey)
+      if (bagType !== 'none' && bagType !== 'hash') throw new Error('背包数据格式异常')
+      let [pillsData, artsData] = await Redis.hmget(bagKey, '丹药', '功法')
+      const parseBag = (raw) => {
+        try {
+          const parsed = JSON.parse(raw || '[]')
+          return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item === 'object') : []
+        } catch {
+          return []
+        }
+      }
+      pillsData = parseBag(pillsData)
+      artsData = parseBag(artsData)
       for (const pill of pills) {
         const pillData = pillsData.find((p) => p.id === pill.id)
         if (pillData) {
@@ -1234,15 +1314,23 @@ export default {
           artsData.push({ id: art.id, count: 1 })
         }
       }
-      Redis.hmset(`${PLAYER_BAG_KEY}:${id}`, {
-        丹药: JSON.stringify(pillsData),
-        功法: JSON.stringify(artsData)
-      })
+      const results = await Redis.multi()
+        .hset(playerKey, '灵石', newLs)
+        .hmset(bagKey, {
+          丹药: JSON.stringify(pillsData),
+          功法: JSON.stringify(artsData)
+        })
+        .exec()
+      if (!Array.isArray(results)) throw new Error('秘境奖励写入失败')
+      const failed = results.find((item) => Array.isArray(item) && item[0])
+      if (failed) throw failed[0]
+    } else {
+      await Redis.hset(playerKey, '灵石', newLs)
     }
     return {
       event: 'explore_secret_realm',
       data: {
-        need_ls: secretRealmInfo.cost_ls * count,
+        need_ls: cost,
         pills: pills,
         arts: arts
       }
@@ -1855,7 +1943,7 @@ export default {
           data: { outTime: Config.xiuxian.xiuxian.fortwo.cd - (nowTime - freshLast) }
         }
       }
-      fresh.beginForTwoList = (fresh.beginForTwoList ?? []).filter((item) => item.expire_time > nowTime)
+      fresh.beginForTwoList = getFortwoList(fresh).filter((item) => item.expire_time > nowTime)
       if (fresh.beginForTwoList.find((item) => item.id === id)) {
         return { event: 'already_begin_fortwo' }
       }
@@ -1916,7 +2004,7 @@ export default {
       if (!locked) return { event: 'fortwo_lock' }
       try {
         const fresh = safeParse(await Redis.hget(`${PLAYER_INFO_KEY}:${id}`, '双修信息'))
-        fresh.beginForTwoList = (fresh.beginForTwoList ?? []).filter((item) => item.expire_time > nowTime)
+        fresh.beginForTwoList = getFortwoList(fresh).filter((item) => item.expire_time > nowTime)
         await Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, { 双修信息: JSON.stringify(fresh) })
         return { event: 'fortwo_list', data: { fortwoList: fresh.beginForTwoList } }
       } finally {
@@ -1967,7 +2055,7 @@ export default {
           data: { outTime: Config.xiuxian.xiuxian.fortwo.cd - (nowTime - lastFresh) }
         }
       }
-      twoInfo.beginForTwoList ??= []
+      twoInfo.beginForTwoList = getFortwoList(twoInfo)
       const targetIndex = twoInfo.beginForTwoList.findIndex((item) => item.id === targetId)
       if (targetIndex === -1) return { event: 'not_fortwo' }
       if (twoInfo.beginForTwoList[targetIndex].expire_time < nowTime) {
@@ -2132,8 +2220,10 @@ export default {
         event: 'no_sect'
       }
     }
-    let memberPermission = JSON.parse(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
-    memberPermission = memberPermission.sort((a, b) => b.permission - a.permission)
+    let memberPermission = parseJsonArray(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
+    memberPermission = memberPermission
+      .filter((item) => item && typeof item === 'object')
+      .sort((a, b) => (b.permission ?? 0) - (a.permission ?? 0))
     return {
       event: 'members_list',
       data: {
@@ -2171,10 +2261,10 @@ export default {
       '无需审核状态'
     )
     level = parseInt(level, 10)
-    members = JSON.parse(members)
+    members = parseJsonArray(members)
     const memberNum = members.length
-    const memberMax = Config.xiuxian.sect.sect_level[level - 1].memberMax
-    memberPermission = JSON.parse(memberPermission)
+    const memberMax = getSectLevelConfig(level).memberMax ?? 0
+    memberPermission = parseMemberPermission(memberPermission)
     noAudit = parseInt(noAudit, 10) || 0
     if (memberNum >= memberMax) {
       return {
@@ -2201,7 +2291,7 @@ export default {
         }
       }
     } else {
-      let memberAudit = new Set(JSON.parse((await Redis.hget(`${SECT_INFO_KEY}:${joinID}`, '待审核成员')) || '[]'))
+      let memberAudit = new Set(parseJsonArray(await Redis.hget(`${SECT_INFO_KEY}:${joinID}`, '待审核成员')))
       memberAudit.add(id)
       await Redis.hset(`${SECT_INFO_KEY}:${joinID}`, '待审核成员', JSON.stringify([...memberAudit]))
       return {
@@ -2230,14 +2320,15 @@ export default {
     )
     exp = parseInt(exp, 10)
     level = parseInt(level, 10)
-    membersPermission = JSON.parse(membersPermission)
-    if (membersPermission.find((item) => item.id === id)?.permission < 7) {
+    membersPermission = parseMemberPermission(membersPermission)
+    if (!hasSectPermission(membersPermission, id, 7)) {
       return {
         event: 'no_permission'
       }
     }
-    if (Config.xiuxian.sect.sect_level.length > level) {
-      if (exp >= Config.xiuxian.sect.sect_level[level].up_exp) {
+    const sectLevels = Array.isArray(Config.xiuxian?.sect?.sect_level) ? Config.xiuxian.sect.sect_level : []
+    if (sectLevels.length > level) {
+      if (exp >= (sectLevels[level]?.up_exp ?? 0)) {
         level++
         if (Config.xiuxian.sect.sect_up_reset) {
           Redis.hmset(`${SECT_INFO_KEY}:${sectId}`, {
@@ -2283,7 +2374,7 @@ export default {
     let [exp, level] = await Redis.hmget(`${SECT_INFO_KEY}:${sectId}`, '宗门经验', '宗门等级')
     exp = parseInt(exp, 10)
     level = parseInt(level, 10)
-    let { cult: addcult, ls: addls, sectExp } = Config.xiuxian.sect.sect_level[level - 1].sign
+    let { cult: addcult, ls: addls, sectExp } = getSectLevelConfig(level).sign || { cult: 0, ls: 0, sectExp: 0 }
     const today = gettoday()
     if (lastDay && lastDay === today) {
       return {
@@ -2332,16 +2423,48 @@ export default {
       pipeline.hmget(`${SECT_INFO_KEY}:${sectId}`, '宗门名称', '宗门简介', '宗门成员', '宗门宗主', '宗门等级')
     }
     const results = await pipeline.exec()
+    const sectLevels = Config.xiuxian.sect?.sect_level || []
+    const maxLevel = sectLevels.length > 0 ? sectLevels.length : 1
     let sectInfos = []
-    for (let i = 0; i < sectNum; i++) {
+    for (let i = 0; i < sectList.length; i++) {
+      const values = results[i]?.[1]
+      if (!Array.isArray(values)) {
+        continue
+      }
+      const [name, desc, members, owner, rawLevel] = values
+      if (name === null || name === undefined || String(name).trim() === '') {
+        continue
+      }
+      let memberNum = 0
+      if (members !== null && members !== undefined && members !== '') {
+        try {
+          const memberList = JSON.parse(members)
+          if (Array.isArray(memberList)) {
+            memberNum = memberList.length
+          }
+        } catch {
+          memberNum = 0
+        }
+      }
+      const rawLevelText = rawLevel === null || rawLevel === undefined ? '' : String(rawLevel).trim()
+      const parsedLevel = /^\d+$/.test(rawLevelText) ? parseInt(rawLevelText, 10) : NaN
+      let level
+      let levelConfig
+      if (Number.isInteger(parsedLevel) && parsedLevel >= 1 && parsedLevel <= sectLevels.length) {
+        level = rawLevel
+        levelConfig = sectLevels[parsedLevel - 1]
+      } else {
+        level = Number.isInteger(parsedLevel) && parsedLevel > sectLevels.length ? maxLevel : 1
+        levelConfig = sectLevels[level - 1]
+      }
       sectInfos.push({
         id: sectList[i],
-        name: results[i][1][0],
-        desc: results[i][1][1],
-        memberNum: JSON.parse(results[i][1][2]).length,
-        owner: results[i][1][3],
-        level: results[i][1][4],
-        memberMax: Config.xiuxian.sect.sect_level[results[i][1][4] - 1].memberMax
+        name,
+        desc: desc ?? '',
+        memberNum,
+        owner: owner ?? '',
+        level,
+        memberMax: levelConfig?.memberMax ?? 0
       })
     }
     return {
@@ -2365,9 +2488,9 @@ export default {
       }
     }
     let [membersPermission, memberAudit] = await Redis.hmget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级', '待审核成员')
-    membersPermission = JSON.parse(membersPermission)
-    memberAudit = JSON.parse(memberAudit || '[]')
-    if (membersPermission.find((item) => item.id === id)?.permission < 7) {
+    membersPermission = parseMemberPermission(membersPermission)
+    memberAudit = parseJsonArray(memberAudit)
+    if (!hasSectPermission(membersPermission, id, 7)) {
       return {
         event: 'no_permission'
       }
@@ -2416,12 +2539,12 @@ export default {
       '宗门成员等级',
       '待审核成员'
     )
-    let memberNum = JSON.parse(members).length
-    const memberMax = Config.xiuxian.sect.sect_level[level - 1].memberMax
-    members = JSON.parse(members)
-    membersPermission = JSON.parse(membersPermission)
-    memberAudit = JSON.parse(memberAudit || '[]')
-    if (membersPermission.find((item) => item.id === id)?.permission < 7) {
+    members = parseJsonArray(members)
+    let memberNum = members.length
+    const memberMax = getSectLevelConfig(level).memberMax ?? 0
+    membersPermission = parseMemberPermission(membersPermission)
+    memberAudit = parseJsonArray(memberAudit)
+    if (!hasSectPermission(membersPermission, id, 7)) {
       return {
         event: 'no_permission'
       }
@@ -2545,10 +2668,10 @@ export default {
       }
     }
     let [members, memberPermission] = await Redis.hmget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员', '宗门成员等级')
-    members = JSON.parse(members)
-    memberPermission = JSON.parse(memberPermission)
+    members = parseJsonArray(members)
+    memberPermission = parseMemberPermission(memberPermission)
     const member = memberPermission.find((member) => member.id === id)
-    if (member && member.permission !== 10) {
+    if (member && Number(member.permission) !== 10) {
       members = members.filter((item) => item !== id)
       memberPermission = memberPermission.filter((member) => member.id !== id)
       Redis.hmset(`${SECT_INFO_KEY}:${sectId}`, {
@@ -2581,17 +2704,22 @@ export default {
       }
     }
     let [members, memberPermission] = await Redis.hmget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员', '宗门成员等级')
-    members = JSON.parse(members)
-    memberPermission = JSON.parse(memberPermission)
-    if (memberPermission.find((member) => member.id === id)?.permission === 10) {
-      if (!members.includes(parseInt(transfer_id, 10))) {
+    members = parseJsonArray(members)
+    memberPermission = parseMemberPermission(memberPermission)
+    if (hasSectPermission(memberPermission, id, 10)) {
+      if (!members.some((member) => String(member) === String(transfer_id))) {
         return {
           event: 'not_transfer_id'
         }
       }
       if (confirmed) {
-        const member = memberPermission.find((member) => member.id === id)
-        const transfer_member = memberPermission.find((member) => member.id === transfer_id)
+        const member = memberPermission.find((member) => String(member.id) === String(id))
+        const transfer_member = memberPermission.find((member) => String(member.id) === String(transfer_id))
+        if (!member || !transfer_member) {
+          return {
+            event: 'not_transfer_id'
+          }
+        }
         member.permission = 1
         transfer_member.permission = 10
         Redis.hmset(`${SECT_INFO_KEY}:${sectId}`, {
@@ -2640,12 +2768,12 @@ export default {
       ls = ls - lsNum
       let [exp, memberContribution] = await Redis.hmget(`${SECT_INFO_KEY}:${sectId}`, '宗门经验', '宗门贡献')
       exp = parseInt(exp, 10) + lsNum / 10
-      memberContribution = JSON.parse(memberContribution || '[]')
+      memberContribution = parseJsonArray(memberContribution).filter((item) => item && typeof item === 'object')
       const member = memberContribution.find((member) => member.id === id)
       if (!member) {
         memberContribution.push({ id: id, contribution: lsNum })
       } else {
-        member.contribution += lsNum
+        member.contribution = (Number(member.contribution) || 0) + lsNum
       }
       Redis.hmset(`${SECT_INFO_KEY}:${sectId}`, {
         宗门经验: exp,
@@ -2679,7 +2807,13 @@ export default {
         event: 'no_sect'
       }
     }
-    let products = JSON.parse(await Redis.hget(`${PLAYER_INFO_KEY}:${id}`, '宗门商品购买数量'))
+    let products = {}
+    try {
+      const parsed = JSON.parse((await Redis.hget(`${PLAYER_INFO_KEY}:${id}`, '宗门商品购买数量')) || '{}')
+      products = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    } catch {
+      products = {}
+    }
     if (products?.date !== gettoday()) {
       products.date = gettoday()
       products.data = {}
@@ -2706,8 +2840,8 @@ export default {
         event: 'no_sect'
       }
     }
-    const membersPermission = JSON.parse(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
-    if (membersPermission.find((item) => item.id === id)?.permission >= 9) {
+    const membersPermission = parseMemberPermission(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
+    if (hasSectPermission(membersPermission, id, 9)) {
       Redis.hset(`${SECT_INFO_KEY}:${sectId}`, '无需审核状态', noAudit ? 1 : 0)
       return {
         event: 'sect_set_audit_success'
@@ -2732,9 +2866,9 @@ export default {
         event: 'no_sect'
       }
     }
-    const memberPermission = JSON.parse(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
-    if (memberPermission.find((member) => member.id === id)?.permission === 10) {
-      if (Config.xiuxian.sect.sect_validation.name.newline || !/\r?\n/.test(sectName)) {
+    const memberPermission = parseMemberPermission(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
+    if (hasSectPermission(memberPermission, id, 10)) {
+      if (Config.xiuxian.sect.sect_validation.name.newline || !/[\r\n\u2028\u2029]/.test(sectName)) {
         if (
           sectName.length <= Config.xiuxian.sect.sect_validation.name.max ||
           Config.xiuxian.sect.sect_validation.name.max === -1
@@ -2810,9 +2944,9 @@ export default {
         event: 'no_sect'
       }
     }
-    const memberPermission = JSON.parse(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
-    if (memberPermission.find((member) => member.id === id)?.permission === 10) {
-      if (Config.xiuxian.sect.sect_validation.desc.newline || !/\r?\n/.test(sectDesc)) {
+    const memberPermission = parseMemberPermission(await Redis.hget(`${SECT_INFO_KEY}:${sectId}`, '宗门成员等级'))
+    if (hasSectPermission(memberPermission, id, 10)) {
+      if (Config.xiuxian.sect.sect_validation.desc.newline || !/[\r\n\u2028\u2029]/.test(sectDesc)) {
         if (
           sectDesc.length <= Config.xiuxian.sect.sect_validation.desc.max ||
           Config.xiuxian.sect.sect_validation.desc.max === -1
@@ -3071,19 +3205,29 @@ export default {
    * @returns 生成兑换码结果
    */
   async genCdkey(msg, isMaster) {
+    if (!isMaster) return { event: 'no_permissions' }
+    return await withXiuxianLocks([XIUXIAN_CDK_LOCK_KEY], () => this._genCdkey(msg, true))
+  },
+
+  async _genCdkey(msg, isMaster) {
     if (!isMaster) {
       return {
         event: 'no_permissions'
       }
     }
-    const quantities = [...msg.matchAll(/数量:(\d+)/g)].map((m) => parseInt(m[1], 10))
+    const commandMsg = msg.replace(/文本:[^\s]*/g, '')
+    const quantities = [...commandMsg.matchAll(/数量:(\d+)/g)].map((m) => parseInt(m[1], 10))
     const quantity = quantities.length === 0 ? 1 : quantities.reduce((a, b) => a + b, 0)
-    const cdkText = [...msg.matchAll(/文本:([^\s]*)/g)].map((m) => m[1].trim())
+    const cdkText = [...msg.matchAll(/文本:([^\s]*)/g)].map((m) => m[1].trim()).filter(Boolean)
     const value = {
-      genera: msg.includes('通用'),
-      forceSetting: msg.includes('强制设置'),
-      cultList: [...msg.matchAll(/修为:(-?\d+)/g)].map((m) => parseInt(m[1], 10)),
-      lsList: [...msg.matchAll(/灵石:(-?\d+)/g)].map((m) => parseInt(m[1], 10))
+      genera: commandMsg.includes('通用'),
+      forceSetting: commandMsg.includes('强制设置'),
+      cultList: [...commandMsg.matchAll(/修为:(-?\d+)/g)]
+        .map((m) => parseInt(m[1], 10))
+        .filter((n) => Number.isSafeInteger(n)),
+      lsList: [...commandMsg.matchAll(/灵石:(-?\d+)/g)]
+        .map((m) => parseInt(m[1], 10))
+        .filter((n) => Number.isSafeInteger(n))
     }
     const cdkSet = new Set()
     if (cdkText.length) {
@@ -3098,7 +3242,9 @@ export default {
     const cdks = [...cdkSet]
     const pipeline = Redis.pipeline()
     for (let cdk of cdks) {
-      pipeline.hset(`Mozu:xiuxian:cdk:${cdk}`, 'value', JSON.stringify(value))
+      const cdkKey = `Mozu:xiuxian:cdk:${cdk}`
+      pipeline.del(cdkKey)
+      pipeline.hset(cdkKey, 'value', JSON.stringify(value))
     }
     pipeline.sadd('Mozu:xiuxian:cdks', cdks)
     await pipeline.exec()
@@ -3117,12 +3263,19 @@ export default {
    * @returns 删除兑换码结果
    */
   async delCdkey(msg, isMaster) {
+    if (!isMaster) return { event: 'no_permissions' }
+    return await withXiuxianLocks([XIUXIAN_CDK_LOCK_KEY], () => this._delCdkey(msg, true))
+  },
+
+  async _delCdkey(msg, isMaster) {
     if (!isMaster) {
       return {
         event: 'no_permissions'
       }
     }
-    if (msg.includes('全部')) {
+    const rawMsg = String(msg ?? '').trim()
+    const commandMsg = rawMsg.startsWith('#') ? rawMsg.slice(1) : rawMsg
+    if (commandMsg === '删除全部兑换码') {
       const cdks = await Redis.smembers('Mozu:xiuxian:cdks')
       const pipeline = Redis.pipeline()
       for (let cdk of cdks) {
@@ -3136,33 +3289,33 @@ export default {
           cdkList: cdks
         }
       }
-    } else {
-      let cdkText = msg.replace(/删除兑换码\s*/i, '').trim()
-      if (!cdkText) {
-        return {
-          event: 'invalid_cdks'
-        }
-      }
-      let cdkList = cdkText
-        .split(/\n/)
-        .map((cdk) => cdk.trim())
-        .filter((cdk) => cdk.length > 0)
-      if (!cdkList.length) {
-        return {
-          event: 'invalid_cdks'
-        }
-      }
-      cdkList = [...new Set(cdkList)]
-      const keysToDelete = cdkList.map((cdk) => `Mozu:xiuxian:cdk:${cdk}`)
-      const pipeline = Redis.pipeline()
-      keysToDelete.forEach((key) => pipeline.del(key))
-      keysToDelete.forEach((key) => pipeline.srem('Mozu:xiuxian:cdks', key))
-      await pipeline.exec()
+    }
+    let cdkText = commandMsg.replace(/^删除(?:全部)?兑换码/, '').trim()
+    if (!cdkText) {
       return {
-        event: 'del_cdks',
-        data: {
-          cdkList
-        }
+        event: 'invalid_cdks'
+      }
+    }
+    let cdkList = cdkText
+      .split(/\n/)
+      .map((cdk) => cdk.trim())
+      .filter((cdk) => cdk.length > 0)
+    if (!cdkList.length) {
+      return {
+        event: 'invalid_cdks'
+      }
+    }
+    cdkList = [...new Set(cdkList)]
+    const pipeline = Redis.pipeline()
+    for (const cdk of cdkList) {
+      pipeline.del(`Mozu:xiuxian:cdk:${cdk}`)
+      pipeline.srem('Mozu:xiuxian:cdks', cdk)
+    }
+    await pipeline.exec()
+    return {
+      event: 'del_cdks',
+      data: {
+        cdkList
       }
     }
   },
@@ -3175,6 +3328,12 @@ export default {
    * @returns 使用兑换码结果
    */
   async useCdkey(id, user_id, cdk) {
+    return await withXiuxianLocks([XIUXIAN_CDK_LOCK_KEY, `Mozu:xiuxian:lock:player:${id}`], () =>
+      this._useCdkey(id, user_id, cdk)
+    )
+  },
+
+  async _useCdkey(id, user_id, cdk) {
     if ((await Redis.exists(`Mozu:xiuxian:cdk:${cdk}`)) === 0) {
       return {
         event: 'invalid_cdk'
@@ -3187,10 +3346,28 @@ export default {
       '使用ID',
       '使用时间'
     )
-    value = JSON.parse(value)
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return {
+        event: 'invalid_cdk'
+      }
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return {
+        event: 'invalid_cdk'
+      }
+    }
+    value.cultList = normalizeCdkRewardList(value.cultList)
+    value.lsList = normalizeCdkRewardList(value.lsList)
     used = !!parseInt(used, 10)
-    let addcult = value.cultList.reduce((a, b) => a + b, 0)
-    let addls = value.lsList.reduce((a, b) => a + b, 0)
+    const addcult = sumSafeIntegers(value.cultList)
+    const addls = sumSafeIntegers(value.lsList)
+    if (addcult === null || addls === null) {
+      return {
+        event: 'invalid_cdk'
+      }
+    }
     let [cult, ls] = await Redis.hmget(`${PLAYER_INFO_KEY}:${id}`, '修为', '灵石')
     cult = parseInt(cult, 10)
     ls = parseInt(ls, 10)
@@ -3203,40 +3380,43 @@ export default {
         }
       }
     } else if (value.genera) {
-      useId = JSON.parse(useId) || []
-      useTime = JSON.parse(useTime) || []
-      const index = useId.indexOf(user_id)
+      useId = parseCdkUseList(useId)
+      useTime = parseCdkUseList(useTime)
+      if (useId.length === 0) {
+        useTime = []
+      } else if (useTime.length < useId.length) {
+        useTime = useTime.concat(Array(useId.length - useTime.length).fill(0))
+      } else if (useTime.length > useId.length) {
+        useTime = useTime.slice(0, useId.length)
+      }
+      const index = useId.findIndex((item) => String(item) === String(user_id))
       if (index !== -1) {
         return {
           event: 'cdk_used',
           data: {
-            useTime: useTime[index]
+            useTime: useTime[index] ?? 0
           }
         }
       } else {
         useId.push(user_id)
         useTime.push(Math.floor(Date.now() / 1000))
-        Redis.hmset(`Mozu:xiuxian:cdk:${cdk}`, {
+        const cdkFields = {
           使用ID: JSON.stringify(useId),
           使用时间: JSON.stringify(useTime)
-        })
+        }
+        const playerFields = value.forceSetting
+          ? { 修为: addcult || cult, 灵石: addls || ls }
+          : { 修为: addcult + cult, 灵石: addls + ls }
+        await commitCdkeyChange(`Mozu:xiuxian:cdk:${cdk}`, cdkFields, `${PLAYER_INFO_KEY}:${id}`, playerFields)
         if (value.forceSetting) {
-          Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
-            修为: addcult || cult,
-            灵石: addls || ls
-          })
           return {
             event: 'cdk_use_force_success',
             data: {
-              cult: addcult || cult,
-              ls: addls || ls
+              cult: playerFields.修为,
+              ls: playerFields.灵石
             }
           }
         } else {
-          Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
-            修为: addcult + cult,
-            灵石: addls + ls
-          })
           return {
             event: 'cdk_use_success',
             data: {
@@ -3247,28 +3427,24 @@ export default {
         }
       }
     } else {
-      Redis.hmset(`Mozu:xiuxian:cdk:${cdk}`, {
+      const cdkFields = {
         使用状态: 1,
         使用ID: user_id,
         使用时间: Math.floor(Date.now() / 1000)
-      })
+      }
+      const playerFields = value.forceSetting
+        ? { 修为: addcult || cult, 灵石: addls || ls }
+        : { 修为: addcult + cult, 灵石: addls + ls }
+      await commitCdkeyChange(`Mozu:xiuxian:cdk:${cdk}`, cdkFields, `${PLAYER_INFO_KEY}:${id}`, playerFields)
       if (value.forceSetting) {
-        Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
-          修为: addcult || cult,
-          灵石: addls || ls
-        })
         return {
           event: 'cdk_use_force_success',
           data: {
-            cult: addcult || cult,
-            ls: addls || ls
+            cult: playerFields.修为,
+            ls: playerFields.灵石
           }
         }
       } else {
-        Redis.hmset(`${PLAYER_INFO_KEY}:${id}`, {
-          修为: addcult + cult,
-          灵石: addls + ls
-        })
         return {
           event: 'cdk_use_success',
           data: {
@@ -3367,4 +3543,208 @@ function safeParse(s) {
   } catch {
     return {}
   }
+}
+
+/**
+ * 解析兑换码使用记录/时间，兼容 JSON 数组、标量旧数据、空值与损坏值
+ * @param {*} raw - Redis 中读取的原始字段值
+ * @returns {Array} 解析后的数组
+ */
+function parseCdkUseList(raw) {
+  if (raw === null || raw === undefined) {
+    return []
+  }
+  const text = String(raw).trim()
+  if (!text) {
+    return []
+  }
+  try {
+    const parsed = JSON.parse(text)
+    if (Array.isArray(parsed)) {
+      return parsed
+    }
+    if (parsed === null || parsed === undefined || parsed === '') {
+      return []
+    }
+    return [parsed]
+  } catch {
+    return [text]
+  }
+}
+
+/**
+ * 规范化兑换码奖励列表
+ * @param {*} raw - value 中的 cultList/lsList
+ * @returns {number[]} 安全整数数组
+ */
+function normalizeCdkRewardList(raw) {
+  if (!Array.isArray(raw)) return []
+  const list = []
+  for (const item of raw) {
+    if (typeof item !== 'number' && typeof item !== 'string') continue
+    if (typeof item === 'string' && item.trim() === '') continue
+    const number = Number(item)
+    if (Number.isSafeInteger(number)) list.push(number)
+  }
+  return list
+}
+
+/**
+ * 安全求和
+ * @param {number[]} list
+ * @returns {number|null}
+ */
+function sumSafeIntegers(list) {
+  let sum = 0
+  for (const value of list) {
+    if (!Number.isSafeInteger(value) || !Number.isSafeInteger(sum + value)) return null
+    sum += value
+  }
+  return sum
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * 安全解析 JSON 数组
+ * @param {unknown} raw
+ * @param {unknown[]} [fallback]
+ * @returns {unknown[]}
+ */
+function parseJsonArray(raw, fallback = []) {
+  if (raw === null || raw === undefined || raw === '') return fallback
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : fallback
+  } catch {
+    return fallback
+  }
+}
+
+/**
+ * 取宗门等级配置
+ * @param {unknown} level
+ * @returns {object}
+ */
+function getSectLevelConfig(level) {
+  const levels = Array.isArray(Config.xiuxian?.sect?.sect_level) ? Config.xiuxian.sect.sect_level : []
+  if (levels.length === 0) return {}
+  const parsed = parseInt(level, 10)
+  if (!Number.isInteger(parsed) || parsed < 1) return levels[0]
+  return levels[Math.min(parsed, levels.length) - 1]
+}
+
+/**
+ * 安全解析宗门成员等级数组
+ * @param {unknown} raw
+ * @returns {Array<{id?: unknown, permission?: number}>}
+ */
+function parseMemberPermission(raw) {
+  return parseJsonArray(raw).filter((item) => item && typeof item === 'object')
+}
+
+/**
+ * 判断宗门成员是否拥有至少 minPermission 的权限
+ * @param {Array<{id?: unknown, permission?: unknown}>} list
+ * @param {unknown} id
+ * @param {number} minPermission
+ * @param {number} [maxPermission]
+ * @returns {boolean}
+ */
+function hasSectPermission(list, id, minPermission, maxPermission = 10) {
+  const target = String(id)
+  const item = (Array.isArray(list) ? list : []).find((entry) => String(entry?.id) === target)
+  const permission = Number(item?.permission)
+  return Number.isFinite(permission) && permission >= minPermission && permission <= maxPermission
+}
+
+/**
+ * 归一化双修邀请列表
+ * @param {object} twoInfo
+ * @returns {object[]}
+ */
+function getFortwoList(twoInfo) {
+  if (!Array.isArray(twoInfo?.beginForTwoList)) return []
+  return twoInfo.beginForTwoList.filter((item) => item && typeof item === 'object')
+}
+
+/**
+ * 获取一组有序 Redis 锁
+ * @param {string[]} keys
+ * @param {{waitMs?: number, ttlMs?: number}} [options]
+ * @returns {Promise<{keys: string[], token: string}|null>}
+ */
+async function acquireXiuxianLocks(keys, { waitMs = 3000, ttlMs = 5000 } = {}) {
+  const sortedKeys = [...new Set(keys)].sort()
+  const token = `${process.pid}:${Date.now()}:${crypto.randomBytes(8).toString('hex')}`
+  const deadline = Date.now() + waitMs
+  while (Date.now() < deadline) {
+    const acquired = []
+    let failed = false
+    for (const key of sortedKeys) {
+      let ok = false
+      try {
+        ok = Boolean(await Redis.set(key, token, 'NX', 'PX', ttlMs))
+      } catch {
+        ok = false
+      }
+      if (!ok) {
+        failed = true
+        break
+      }
+      acquired.push(key)
+    }
+    if (!failed) return { keys: sortedKeys, token }
+    await releaseXiuxianLocks({ keys: acquired, token })
+    await sleep(40 + Math.floor(Math.random() * 60))
+  }
+  return null
+}
+
+/**
+ * 释放锁
+ * @param {{keys: string[], token: string}|null} lock
+ */
+async function releaseXiuxianLocks(lock) {
+  if (!lock?.keys?.length) return
+  const script = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
+  for (const key of lock.keys) {
+    try {
+      await Redis.eval(script, 1, key, lock.token)
+    } catch {
+      try {
+        if ((await Redis.get(key)) === lock.token) await Redis.del(key)
+      } catch {}
+    }
+  }
+}
+
+/**
+ * 在锁内执行 fn；拿锁超时返回 cdk_busy
+ * @param {string[]} keys
+ * @param {Function} fn
+ * @param {{waitMs?: number, ttlMs?: number}} [options]
+ */
+async function withXiuxianLocks(keys, fn, options) {
+  const lock = await acquireXiuxianLocks(keys, options)
+  if (!lock) return { event: 'cdk_busy' }
+  try {
+    return await fn()
+  } finally {
+    await releaseXiuxianLocks(lock)
+  }
+}
+
+/**
+ * 原子提交兑换码使用记录与玩家奖励（Redis MULTI/EXEC）
+ * @param {string} cdkKey
+ * @param {Record<string, unknown>} cdkFields
+ * @param {string} playerKey
+ * @param {Record<string, unknown>} playerFields
+ */
+async function commitCdkeyChange(cdkKey, cdkFields, playerKey, playerFields) {
+  const results = await Redis.multi().hmset(cdkKey, cdkFields).hmset(playerKey, playerFields).exec()
+  if (!Array.isArray(results)) throw new Error('兑换码结果写入失败')
+  const failed = results.find((item) => Array.isArray(item) && item[0])
+  if (failed) throw failed[0]
 }

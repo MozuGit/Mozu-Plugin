@@ -1,6 +1,6 @@
 import Redis from '#Redis'
 import Config from '#Config'
-import QQBotApi from '../../model/QQBot/interface.js'
+import QQBotApi, { stripSelfPrefix } from '../../model/QQBot/interface.js'
 
 export class MozuChosenOne extends plugin {
   constructor() {
@@ -19,28 +19,35 @@ export class MozuChosenOne extends plugin {
   }
 
   async chosenOne(e) {
-    if (!['QQBot'].includes(e?.bot?.adapter?.name) || !Config.example.chosenOne.enable) return false
-    const api = new QQBotApi(e)
-    const is_admin = (await api.getGroupBotState(this.e.bot, this.e.group_id))?.data?.member_role === 'admin'
-    if (!this.e.isGroup || !is_admin) return false
-    const group_id = this.e.group_id
+    const ev = e ?? this.e
+    if (!['QQBot'].includes(ev?.bot?.adapter?.name) || !Config.example.chosenOne.enable) return false
+    const api = new QQBotApi(ev)
+    const is_admin = (await api.getGroupBotState(ev.bot, ev.group_id))?.data?.member_role === 'admin'
+    if (!ev.isGroup || !is_admin) return false
+    const selfId = String(ev?.self_id ?? ev?.bot?.uin ?? '')
+    const sep = typeof ev?.bot?.adapter?.sep === 'string' ? ev.bot.adapter.sep : ''
+    const stripId = (value) => stripSelfPrefix(value, selfId, sep)
+    const group_id = ev.group_id
     const nowMute = await Redis.get(`Mozu:chosenOne:mute:${group_id}`)
-    let mmap = await this.e.group.getMemberMap()
-    let arrMember = Array.from(mmap.values())
+    let mmap = await ev.group.getMemberMap()
+    let arrMember = Array.from(mmap?.values?.() ?? [])
+    if (!arrMember.length) return false
     let random = arrMember[Math.round(Math.random() * (arrMember.length - 1))]
-    let name = random?.nickname ?? random?.user_id ?? '未知'
-    let who = random.user_id
-    if (Config.example.chosenOne.self_add_rate && Math.round(Math.random() * 100) > 70 && !this.e.isMaster) {
-      who = this.e.user_id
-      name = this.e.raw.author.username || this.e.sender.nickname
+    let who = stripId(random?.user_id ?? random?.raw_user_id ?? random?.member_openid ?? random?.user_openid ?? '')
+    let name = random?.nickname ?? random?.card ?? who ?? '未知'
+    if (Config.example.chosenOne.self_add_rate && Math.round(Math.random() * 100) > 70 && !ev.isMaster) {
+      who = stripId(ev.user_id ?? ev.sender?.user_id)
+      name = ev.raw?.author?.username || ev.sender?.nickname || ev.sender?.card || who || '未知'
     }
+    if (!who) return false
     const time = Math.floor(Math.random() * (60 - 5 + 1)) + 5
-    if (nowMute) await api.muteMember(nowMute, 0)
+    if (nowMute) await api.muteMember(stripId(nowMute), 0)
     await api.muteMember(who, time)
     await Redis.del(`Mozu:chosenOne:mute:${group_id}`)
     await Redis.set(`Mozu:chosenOne:mute:${group_id}`, who, 'EX', time)
-    await this.e.reply(
-      `<@${this.e.user_id.replace(this.e.self_id + ':', '')}>\n***\n**天选之人**\n>幸运儿：**${name}**\n禁言时间：${time} 秒\n我也要玩喵~ **[](mqqapi://aio/inlinecmd?command=天选之人&ender=false)[天选之人](mqqapi://aio/inlinecmd?command=天选之人&ender=false1)**`
+    const displayUser = stripId(ev.user_id ?? ev.sender?.user_id)
+    await ev.reply(
+      `<@${displayUser}>\n***\n**天选之人**\n>幸运儿：**${name}**\n禁言时间：${time} 秒\n我也要玩喵~ **[](mqqapi://aio/inlinecmd?command=天选之人&ender=false)[天选之人](mqqapi://aio/inlinecmd?command=天选之人&ender=false1)**`
     )
     return true
   }

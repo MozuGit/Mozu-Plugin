@@ -161,7 +161,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, nextTick } from 'vue'
+import { reactive, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { LockOutlined, SafetyOutlined, SafetyCertificateOutlined, ArrowLeftOutlined } from '@ant-design/icons-vue'
@@ -204,10 +204,7 @@ function handleCodeInput(e) {
 }
 
 function startCountdown() {
-  if (timer) {
-    clearInterval(timer)
-    timer = null
-  }
+  stopCountdown()
   if (countdown.value <= 0) return
   timer = setInterval(() => {
     countdown.value--
@@ -219,16 +216,34 @@ function startCountdown() {
   }, 1000)
 }
 
-function openResetPanel() {
-  showResetPanel.value = true
-  resetForm.code = ''
-  resetForm.newPassword = ''
+function stopCountdown() {
   if (timer) {
     clearInterval(timer)
     timer = null
   }
+}
+
+function openResetPanel() {
+  showResetPanel.value = true
+  resetForm.code = ''
+  resetForm.newPassword = ''
+  stopCountdown()
   countdown.value = 0
   fetchTTL()
+}
+
+async function fetchTfaStatus() {
+  try {
+    const data = await requestRaw('/api/login?action=get_code_ttl', {
+      method: 'POST',
+      auth: false
+    })
+    if (data?.success) {
+      const required = data.totpRequired === true
+      totpRequired.value = required
+      resetTotpRequired.value = required
+    }
+  } catch {}
 }
 
 async function fetchTTL() {
@@ -248,6 +263,8 @@ async function fetchTTL() {
 }
 
 function closeResetPanel() {
+  stopCountdown()
+  countdown.value = 0
   showResetPanel.value = false
 }
 
@@ -261,9 +278,8 @@ async function handleLogin() {
       window.location.href = 'https://ys-api.mihoyo.com/event/download_porter/link/ys_cn/official/pc_backup'
       return message.info('哒哒哒哒哒，好想玩原神~')
     }
-    const hashedPassword = await hashSHA256(form.password)
     const payload = {
-      password: hashedPassword
+      password: form.password
     }
     if (totpRequired.value) {
       if (!/^\d{6}$/.test(form.token)) {
@@ -286,7 +302,7 @@ async function handleLogin() {
       router.push('/xiuxian')
     } else {
       const msg = data.message || '登录失败'
-      if (msg.includes('TOTP')) {
+      if (data.needTotp === true || msg.includes('TOTP')) {
         totpRequired.value = true
         form.token = ''
         nextTick(() => totpInputRef.value?.focus())
@@ -337,24 +353,31 @@ async function handleResetPassword() {
     message.error('密码不能少于6位')
     return
   }
+  if (resetForm.newPassword.length > 128) {
+    message.error('密码不能超过128位')
+    return
+  }
   if (resetTotpRequired.value && !resetForm.token) {
     message.error('请输入 TOTP 动态验证码')
     return
   }
   resetting.value = true
   try {
-    const hashedPassword = await hashSHA256(resetForm.newPassword)
     const data = await requestRaw('/api/login?action=reset_password', {
       method: 'POST',
       auth: false,
       body: {
         code: resetForm.code,
-        newPassword: hashedPassword,
+        newPassword: resetForm.newPassword,
         token: resetForm.token
       }
     })
     if (data.success) {
-      message.success('密码重置成功，请重新登录')
+      message.success(data.message || '密码重置成功，请重新登录')
+      resetForm.code = ''
+      resetForm.newPassword = ''
+      resetForm.token = ''
+      stopCountdown()
       closeResetPanel()
     } else {
       // 后端要求 TOTP 时才显示输入框，兼容未启用 2FA 的情况
@@ -368,17 +391,13 @@ async function handleResetPassword() {
   }
 }
 
-async function hashSHA256(password) {
-  if (!window.crypto?.subtle?.digest) {
-    return password
-  }
-  const encoder = new TextEncoder()
-  const data = encoder.encode(password)
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-  const hashArray = Array.from(new Uint8Array(hashBuffer))
-  const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
-  return hashHex
-}
+onMounted(() => {
+  fetchTfaStatus()
+})
+
+onBeforeUnmount(() => {
+  stopCountdown()
+})
 </script>
 
 <style scoped>

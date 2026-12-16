@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import Redis from '#Redis'
 
+import { parseJsonRecords } from './backupJson.js'
 import { MzbError, MzbFileWritable, decodeRecords, isMzbBuffer, isSupportedType, openMzbBuffer } from './mzb.js'
 
 const MOZU_PREFIX = 'Mozu:'
@@ -14,6 +15,21 @@ function isMozuKey(key) {
 
 function isMozuPattern(pattern) {
   return typeof pattern === 'string' && pattern.startsWith(MOZU_PREFIX)
+}
+
+/**
+ * 判断 key 是否匹配本次还原的 pattern
+ * @param {string} key
+ * @param {string} pattern
+ * @returns {boolean}
+ */
+function keyMatchesPattern(key, pattern) {
+  if (typeof key !== 'string' || typeof pattern !== 'string') return false
+  const escaped = pattern
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '[\\s\\S]*')
+    .replace(/\?/g, '[\\s\\S]')
+  return new RegExp(`^${escaped}$`).test(key)
 }
 
 function toText(value) {
@@ -40,10 +56,12 @@ function endAsync(writable) {
 
 async function scanAllKeys(pattern) {
   return new Promise((resolve, reject) => {
-    const keys = []
+    const keys = new Set()
     const stream = Redis.scanStream({ match: pattern, count: 100 })
-    stream.on('data', (batch) => keys.push(...batch))
-    stream.on('end', () => resolve(keys))
+    stream.on('data', (batch) => {
+      for (const key of batch) keys.add(key)
+    })
+    stream.on('end', () => resolve([...keys]))
     stream.on('error', reject)
   })
 }
@@ -75,14 +93,20 @@ async function backupKeys(pattern, outputFile) {
     return false
   }
 
-  const target = new MzbFileWritable(outputFile)
+  const target = new MzbFileWritable(outputFile, { exclusive: true })
   target.on('error', (error) => {
     logger.error(`[Mozu-Plugin][备份] 写入备份文件失败：${error?.message || error}`)
   })
+  const seenKeys = new Set()
 
   try {
     for await (const keys of Redis.scanStream({ match: pattern, count: 100 })) {
-      const validKeys = keys.filter(isMozuKey)
+      const validKeys = []
+      for (const key of keys) {
+        if (!isMozuKey(key) || seenKeys.has(key)) continue
+        seenKeys.add(key)
+        validKeys.push(key)
+      }
       if (validKeys.length === 0) continue
 
       const pipeline = Redis.pipeline()
@@ -113,26 +137,31 @@ async function backupKeys(pattern, outputFile) {
 
     return target.totalExported
   } catch (error) {
-    const cleanup = () => {
+    if (!target.destroyed) target.destroy(error)
+    await new Promise((resolve) => {
+      if (target.closed) return resolve()
+      target.once('close', resolve)
+      const timer = setTimeout(resolve, 1000)
+      timer.unref?.()
+    })
+    if (target.created) {
       try {
         fs.rmSync(outputFile, { force: true })
       } catch {}
     }
-    if (target.closed) cleanup()
-    else target.once('close', cleanup)
-    if (!target.destroyed) target.destroy(error)
-    throw error
+    throw target.errored || error
   }
 }
 
 /**
  * 还原备份文件
  * @param {string} backupFile 备份文件路径
- * @param {{purge?: boolean, pattern?: string}} [options] 还原选项
- * @returns {Promise<number|null>} 还原的记录数；key 非法返回 null
+ * @param {{purge?: boolean, pattern?: string, safetyBackupFile?: string}} [options] 还原选项
+ * @returns {Promise<number|null>} 还原的记录数；备份中存在非法 key 时返回 null
+ * @throws {Error} 备份为空、损坏、安全快照失败或写入失败时抛出
  */
 async function restoreKeys(backupFile, options = {}) {
-  const { purge = true, pattern = `${MOZU_PREFIX}*` } = options
+  const { purge = true, pattern = `${MOZU_PREFIX}*`, safetyBackupFile = '' } = options ?? {}
 
   if (!isMozuPattern(pattern)) {
     logger.warn(`restoreKeys: 非法 pattern "${pattern}"，必须以 "${MOZU_PREFIX}" 开头`)
@@ -141,65 +170,126 @@ async function restoreKeys(backupFile, options = {}) {
 
   try {
     const buffer = fs.readFileSync(backupFile)
-    const restored = isMzbBuffer(buffer)
-      ? await restoreMzbBuffer(buffer, { purge, pattern })
-      : await restoreJsonBuffer(buffer, { purge, pattern })
-    return restored
+    const records = isMzbBuffer(buffer) ? decodeMzbBackup(buffer, pattern) : decodeJsonBackup(buffer, pattern)
+    if (records === null) return null
+    if (records.length === 0) throw new Error('备份文件中没有任何记录，已取消还原')
+
+    let snapshotFile = ''
+    if (safetyBackupFile) {
+      if (typeof safetyBackupFile !== 'string') throw new Error('安全快照文件路径必须是字符串')
+      const safetyTarget = safetyBackupFile.trim()
+      if (safetyTarget) {
+        if (path.resolve(safetyTarget) === path.resolve(backupFile)) {
+          throw new Error('安全快照文件不能与待还原的备份文件相同')
+        }
+        let snapshotResult
+        try {
+          snapshotResult = await backupKeys(pattern, safetyTarget)
+        } catch (error) {
+          throw new Error(`还原前安全快照生成失败，已中止还原：${error?.message || error}`, { cause: error })
+        }
+        if (typeof snapshotResult !== 'number') {
+          throw new Error('还原前安全快照生成失败，已中止还原')
+        }
+        snapshotFile = safetyTarget
+      }
+    }
+
+    try {
+      const restored = await writeRecords(records)
+      if (purge) await purgeMissingKeys(new Set(records.map((record) => record.key)), pattern)
+      return restored
+    } catch (error) {
+      if (snapshotFile && error && typeof error === 'object' && !error.safetyBackupFile) {
+        error.safetyBackupFile = snapshotFile
+      }
+      throw error
+    }
   } catch (error) {
     logger.error(error)
     throw error
   }
 }
 
-async function restoreMzbBuffer(buffer, { purge, pattern }) {
+/**
+ * 解码 .mzb 备份并校验记录数与 key；key 非法返回 null
+ * @param {Buffer} buffer 备份文件内容
+ * @param {string} pattern 允许的 key 模式
+ * @returns {object[]|null} 记录数组；存在非法 key 时返回 null
+ */
+function decodeMzbBackup(buffer, pattern) {
   const { trailer, payload } = openMzbBuffer(buffer)
+  const records = Array.from(decodeRecords(payload))
 
-  const backupKeySet = new Set()
-  let recordCount = 0
-  for (const record of decodeRecords(payload)) {
-    if (!isMozuKey(record.key)) {
-      logger.warn(`restoreKeys: 备份文件中存在非法 key "${record.key}"，必须以 "${MOZU_PREFIX}" 开头`)
-      return null
-    }
-    backupKeySet.add(record.key)
-    recordCount += 1
+  if (records.length !== trailer.recordCount) {
+    throw new MzbError(
+      `记录数与文件尾声明不一致（实际 ${records.length}，文件记录 ${trailer.recordCount}），备份文件可能已损坏`
+    )
   }
 
-  if (recordCount !== trailer.recordCount) {
-    throw new MzbError(`记录数与文件尾声明不一致 备份文件可能已损坏`)
-  }
-
-  if (purge) await purgeMissingKeys(backupKeySet, pattern)
-
-  return await writeRecords(decodeRecords(payload))
+  return validateBackupRecords(records, pattern)
 }
 
-async function restoreJsonBuffer(buffer, { purge, pattern }) {
-  let content = buffer.toString('utf8').trim()
-  if (!content) throw new Error('备份文件为空')
+/**
+ * 解析旧版 JSON 备份并校验 key；key 非法返回 null
+ * @param {Buffer} buffer 备份文件内容
+ * @param {string} pattern 允许的 key 模式
+ * @returns {object[]|null} 记录数组；存在非法 key 时返回 null
+ */
+function decodeJsonBackup(buffer, pattern) {
+  const records = parseJsonRecords(buffer)
+  return validateBackupRecords(records, pattern)
+}
 
-  if (!content.startsWith('[')) content = '[' + content
-  if (!content.endsWith(']')) content = content + ']'
-  content = content.replace(/,\s*([}\]])/g, '$1').replace(/,\s*,/g, ',')
-
-  let data
-  try {
-    data = JSON.parse(content)
-  } catch (error) {
-    throw new Error(`备份文件不是有效的 JSON：${error?.message || error}`)
+/**
+ * 校验备份记录并去重
+ * @param {object[]} records
+ * @param {string} pattern
+ * @returns {object[]|null}
+ */
+function validateBackupRecords(records, pattern) {
+  const unique = new Map()
+  for (const record of records) {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      throw new Error('备份文件中存在格式错误的记录')
+    }
+    if (!isMozuKey(record.key) || !keyMatchesPattern(record.key, pattern)) {
+      logger.warn(`restoreKeys: 备份文件中存在非法 key "${record?.key}"，必须匹配 "${pattern}"`)
+      return null
+    }
+    if (!isSupportedType(record.type)) {
+      throw new Error(`备份文件中存在不支持的记录类型：${record.type}`)
+    }
+    const { type, value, ttl } = record
+    if (type === 'string') {
+      if (typeof value !== 'string' && typeof value !== 'number') {
+        throw new Error(`备份记录 "${record.key}" 的字符串值格式错误`)
+      }
+    } else if (type === 'hash') {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error(`备份记录 "${record.key}" 的 hash 值格式错误`)
+      }
+    } else if (type === 'list' || type === 'set') {
+      if (!Array.isArray(value)) throw new Error(`备份记录 "${record.key}" 的 ${type} 值格式错误`)
+    } else if (type === 'zset') {
+      if (!Array.isArray(value) || value.length % 2 !== 0) {
+        throw new Error(`备份记录 "${record.key}" 的 zset 值格式错误`)
+      }
+      for (let index = 1; index < value.length; index += 2) {
+        if (!Number.isFinite(Number(value[index]))) {
+          throw new Error(`备份记录 "${record.key}" 的 zset 分值格式错误`)
+        }
+      }
+    }
+    if (ttl !== null && ttl !== undefined && !(Number.isInteger(ttl) && ttl > 0)) {
+      throw new Error(`备份记录 "${record.key}" 的 TTL 格式错误`)
+    }
+    if (unique.has(record.key)) {
+      logger.warn(`restoreKeys: 备份文件中存在重复 key "${record.key}"，按最后一条记录还原`)
+    }
+    unique.set(record.key, record)
   }
-  if (!Array.isArray(data)) throw new Error('备份文件不是有效的记录数组')
-
-  const invalidRecord = data.find((record) => !record || !isMozuKey(record.key))
-  if (invalidRecord) {
-    logger.warn(`restoreKeys: 备份文件中存在非法 key "${invalidRecord?.key}"，必须以 "${MOZU_PREFIX}" 开头`)
-    return null
-  }
-
-  const backupKeySet = new Set(data.map((record) => record.key))
-  if (purge) await purgeMissingKeys(backupKeySet, pattern)
-
-  return await writeRecords(data)
+  return [...unique.values()]
 }
 
 async function purgeMissingKeys(backupKeySet, pattern) {
@@ -261,7 +351,11 @@ async function writeRecords(records) {
 
     const pipeline = Redis.pipeline()
     for (const record of current) applyRecord(pipeline, record)
-    await pipeline.exec()
+    const results = await pipeline.exec()
+    if (Array.isArray(results)) {
+      const failed = results.find((item) => Array.isArray(item) && item[0])
+      if (failed) throw failed[0]
+    }
 
     restoredCount += current.length
   }

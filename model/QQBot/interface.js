@@ -1,5 +1,52 @@
 let requestQueue = Promise.resolve()
 let lastRequestAt = 0
+const MAX_MEMBER_PAGES = 100
+
+/**
+ * 剥离机器人自身 ID 前缀
+ * @param {unknown} value 事件/接口中的 ID
+ * @param {string} selfId 机器人 ID
+ * @param {string} [sep] 适配器分隔符
+ * @returns {string} 去掉前缀后的 ID
+ */
+export function stripSelfPrefix(value, selfId, sep) {
+  const text = String(value ?? '')
+  if (!text || !selfId) return text
+  const separators = []
+  if (typeof sep === 'string' && sep) separators.push(sep)
+  separators.push(':', '\uF03A')
+  for (const separator of separators) {
+    const prefix = `${selfId}${separator}`
+    if (text.startsWith(prefix)) return text.slice(prefix.length)
+  }
+  if (text.startsWith(selfId)) {
+    const rest = text.slice(selfId.length)
+    if (rest.length > 1 && !/^[0-9A-Za-z]/.test(rest)) return rest.slice(1)
+  }
+  return text
+}
+
+/**
+ * 从事件中取原始群 ID
+ * @param {object} e 消息/通知事件
+ * @returns {string} 原始群 ID
+ */
+export function resolveRawGroupId(e) {
+  const raw = e?.raw?.group_id || e?.group_openid
+  if (typeof raw === 'string' && raw) return raw
+  if (typeof raw === 'number') return String(raw)
+  return stripSelfPrefix(e?.group_id, String(e?.self_id ?? e?.bot?.uin ?? ''), e?.bot?.adapter?.sep)
+}
+
+/**
+ * 兼容 axios 响应信封 `{data: body}` 与直接 body 两种返回层
+ * @param {unknown} response 请求返回值
+ * @returns {unknown} body
+ */
+function unwrapResponse(response) {
+  if (!response || typeof response !== 'object') return null
+  return Object.prototype.hasOwnProperty.call(response, 'data') ? response.data : response
+}
 
 async function waitForRequest() {
   const request = requestQueue.then(async () => {
@@ -14,7 +61,18 @@ async function waitForRequest() {
 export default class QQBotApi {
   constructor(e) {
     this.bot = e.bot
-    this.group_id = e?.group_id?.replace(this.bot.uin + ':', '')
+    this.self_id = String(e?.self_id ?? e?.bot?.uin ?? '')
+    this.sep = typeof e?.bot?.adapter?.sep === 'string' ? e.bot.adapter.sep : ''
+    this.group_id = resolveRawGroupId(e)
+  }
+
+  /**
+   * 去掉用户/成员 openid 的机器人前缀
+   * @param {unknown} value
+   * @returns {string}
+   */
+  stripId(value) {
+    return stripSelfPrefix(value, this.self_id, this.sep)
   }
 
   /**
@@ -39,7 +97,7 @@ export default class QQBotApi {
   async getUserInfo(user_id) {
     let result = null
     try {
-      result = await this.bot.sdk.request.get(`/v2/users/${user_id.replace(this.bot.uin + ':', '')}/info`)
+      result = await this.bot.sdk.request.get(`/v2/users/${this.stripId(user_id)}/info`)
     } catch (err) {
       logger.error('[魔族陌][Interface] ' + err)
     }
@@ -60,7 +118,7 @@ export default class QQBotApi {
     } catch (err) {
       logger.error('[魔族陌][Interface] ' + err)
     }
-    return result.data.url
+    return result?.data?.data?.url ?? result?.data?.url ?? result?.url ?? null
   }
 
   /**
@@ -98,14 +156,24 @@ export default class QQBotApi {
   async getGroupMemberList() {
     const members = []
     let nextCursor = ''
+    const visitedCursors = new Set([''])
+    let pageCount = 0
     do {
+      if (pageCount >= MAX_MEMBER_PAGES) break
+      pageCount += 1
       try {
         await waitForRequest()
-        const { members: page, next_cursor: cursor } = await this.bot.sdk.request.get(
+        const response = await this.bot.sdk.request.get(
           `/v2/groups/${this.group_id}/members?cursor=${encodeURIComponent(nextCursor)}`
         )
+        const body = unwrapResponse(response)
+        const { members: page, next_cursor: cursor } = body && typeof body === 'object' ? body : {}
+        if (!Array.isArray(page)) break
         members.push(...page)
-        nextCursor = cursor
+        const next = typeof cursor === 'string' ? cursor : ''
+        if (!next || visitedCursors.has(next)) break
+        visitedCursors.add(next)
+        nextCursor = next
       } catch (err) {
         logger.error('[魔族陌][Interface] ' + err)
         break
@@ -122,9 +190,7 @@ export default class QQBotApi {
   async getGroupMemberInfo(openid) {
     let result = null
     try {
-      result = await this.bot.sdk.request.get(
-        `/v2/groups/${this.group_id}/members/${openid.replace(this.bot.uin + ':', '')}`
-      )
+      result = await this.bot.sdk.request.get(`/v2/groups/${this.group_id}/members/${this.stripId(openid)}`)
     } catch (err) {
       logger.error('[魔族陌][Interface] ' + err)
     }
@@ -137,9 +203,18 @@ export default class QQBotApi {
    */
   async getGroupJoinList() {
     try {
-      const { result } = await this.bot.sdk.request.get(`/v2/groups/${this.group_id}/join_request_list`)
-      return result
+      const response = await this.bot.sdk.request.get(`/v2/groups/${this.group_id}/join_request_list`)
+      const data = unwrapResponse(response)
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return { list: [], next_cursor: '' }
+      }
+      return {
+        ...data,
+        list: Array.isArray(data.list) ? data.list : [],
+        next_cursor: typeof data.next_cursor === 'string' ? data.next_cursor : ''
+      }
     } catch (err) {
+      logger.error('[魔族陌][Interface] ' + err)
       return { list: [], next_cursor: '' }
     }
   }
@@ -150,20 +225,31 @@ export default class QQBotApi {
    * @param {boolean} op - 操作类型，true表示通过，false表示拒绝
    * @param {string} rejectMsg - 拒绝理由
    * @param {boolean} addBlack - 是否加入黑名单
+   * @param {string} [joinRequestId] - 入群申请 ID（不传时尝试从申请列表自动匹配）
    * @returns {Promise<boolean>} 返回操作成功或者失败
    */
-  async approve(openid, op, rejectMsg = '', addBlack = false) {
+  async approve(openid, op, rejectMsg = '', addBlack = false, joinRequestId = '') {
     try {
-      await this.bot.sdk.request.post(
-        `/v2/groups/${this.group_id}/approval_join_request/${openid.replace(this.bot.uin + ':', '')}`,
-        {
-          op: op ? 'approve' : 'decline',
-          ...(!op && {
-            reject_msg: rejectMsg,
-            add_black: addBlack
+      const memberOpenid = this.stripId(openid)
+      let requestId = typeof joinRequestId === 'string' ? joinRequestId.trim() : ''
+      if (!requestId) {
+        try {
+          const joinList = await this.getGroupJoinList()
+          const found = (joinList.list || []).find((item) => {
+            const id = String(item?.member_openid ?? item?.openid ?? '')
+            return id === memberOpenid
           })
-        }
-      )
+          requestId = found?.join_request_id || ''
+        } catch {}
+      }
+      await this.bot.sdk.request.post(`/v2/groups/${this.group_id}/approval_join_request/${memberOpenid}`, {
+        op: op ? 'approve' : 'decline',
+        ...(requestId ? { join_request_id: requestId } : {}),
+        ...(!op && {
+          reject_reason: rejectMsg,
+          add_to_member_blacklist: addBlack
+        })
+      })
     } catch (err) {
       logger.error('[魔族陌][Interface] ' + err)
       return false
@@ -177,10 +263,15 @@ export default class QQBotApi {
    */
   async getGroupMuteInfo() {
     try {
-      const { data: result } = await this.bot.sdk.request.get(`/v2/groups/${this.group_id}/restrict_chat_setting`)
-      return result
+      const response = await this.bot.sdk.request.get(`/v2/groups/${this.group_id}/restrict_chat_setting`)
+      const result = unwrapResponse(response)
+      if (Array.isArray(result)) return { members: result }
+      if (result && typeof result === 'object')
+        return { ...result, members: Array.isArray(result.members) ? result.members : [] }
+      return { members: [] }
     } catch (err) {
-      return []
+      logger.error('[魔族陌][Interface] ' + err)
+      return { members: [] }
     }
   }
 
@@ -209,7 +300,7 @@ export default class QQBotApi {
         .replace('Z', '+08:00')
       return {
         op: t === 0 ? 'del' : 'add',
-        member_openid: item.openid.replace(this.bot.uin + ':', ''),
+        member_openid: this.stripId(item.openid),
         mute_expire_at: t === 0 ? '' : expireTime
       }
     }
@@ -250,7 +341,7 @@ export default class QQBotApi {
         let recalled = false
         for (let retry = 0; retry <= maxRetries; retry++) {
           try {
-            this.bot.sdk.request.delete(`/v2/groups/${this.group_id}/messages/${id}`)
+            await this.bot.sdk.request.delete(`/v2/groups/${this.group_id}/messages/${id}`)
             recalled = true
             break
           } catch (err) {
@@ -280,7 +371,7 @@ export default class QQBotApi {
     const normalize = (v) => {
       return v == null ? [] : Array.isArray(v) ? v : [v]
     }
-    const members = [...normalize(openid), ...normalize(openids)].map((item) => item.replace(this.bot.uin + ':', ''))
+    const members = [...normalize(openid), ...normalize(openids)].map((item) => this.stripId(item))
     for (let i = 0; i < members.length; i += 20) {
       const member_openids = members.slice(i, i + 20)
       try {

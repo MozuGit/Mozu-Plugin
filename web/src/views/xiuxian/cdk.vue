@@ -19,8 +19,12 @@
           </a-space>
 
           <div class="toolbar__meta">
-            <a-checkbox v-if="visibleCards.length > 0" :checked="allPageSelected" :indeterminate="somePageSelected"
-              @change="toggleSelectAll">
+            <a-checkbox
+              v-if="visibleCards.length > 0"
+              :checked="allPageSelected"
+              :indeterminate="somePageSelected"
+              @change="toggleSelectAll"
+            >
               {{ pageCount > 1 ? '全选本页' : '全选' }}
             </a-checkbox>
             <span v-if="selectedRowKeys.length > 0" class="selected-count">
@@ -63,11 +67,18 @@
       </a-empty>
 
       <div v-else class="cdk-card-grid">
-        <article v-for="record in pagedCards" :key="record.name" class="cdk-card"
-          :class="{ 'selected-card': selectedRowKeys.includes(record.name) }">
+        <article
+          v-for="record in pagedCards"
+          :key="record.name"
+          class="cdk-card"
+          :class="{ 'selected-card': selectedRowKeys.includes(record.name) }"
+        >
           <header class="cdk-card__head">
-            <a-checkbox :checked="selectedRowKeys.includes(record.name)" :aria-label="`选择 ${record.name}`"
-              @change="(e) => toggleSelection(record.name, e.target.checked)" />
+            <a-checkbox
+              :checked="selectedRowKeys.includes(record.name)"
+              :aria-label="`选择 ${record.name}`"
+              @change="(e) => toggleSelection(record.name, e.target.checked)"
+            />
 
             <div class="cdk-card__identity">
               <span class="cdk-card__name" :title="record.name">{{ record.name }}</span>
@@ -83,16 +94,27 @@
 
             <div class="cdk-card__actions">
               <a-tooltip title="修改">
-                <a-button type="text" size="small" class="card-action" aria-label="修改兑换码"
-                  @click="showEditModal(record)">
+                <a-button
+                  type="text"
+                  size="small"
+                  class="card-action"
+                  aria-label="修改兑换码"
+                  @click="showEditModal(record)"
+                >
                   <template #icon>
                     <edit-outlined />
                   </template>
                 </a-button>
               </a-tooltip>
               <a-tooltip title="删除">
-                <a-button type="text" danger size="small" class="card-action" aria-label="删除兑换码"
-                  @click="showDeleteModal(record)">
+                <a-button
+                  type="text"
+                  danger
+                  size="small"
+                  class="card-action"
+                  aria-label="删除兑换码"
+                  @click="showDeleteModal(record)"
+                >
                   <template #icon>
                     <delete-outlined />
                   </template>
@@ -116,8 +138,12 @@
               <span class="cdk-card__label">奖励</span>
               <div class="cdk-card__value cdk-card__rewards">
                 <template v-if="record.rewards.length > 0">
-                  <span v-for="(reward, index) in record.rewards" :key="`${reward.type}-${index}`" class="reward-chip"
-                    :class="`reward-chip--${reward.type}`">
+                  <span
+                    v-for="(reward, index) in record.rewards"
+                    :key="`${reward.type}-${index}`"
+                    class="reward-chip"
+                    :class="`reward-chip--${reward.type}`"
+                  >
                     {{ reward.label }}
                   </span>
                 </template>
@@ -133,19 +159,47 @@
           第 {{ pageRange.start }}-{{ pageRange.end }} 条，共 {{ visibleCards.length }} 条
         </span>
         <div class="pagination-actions">
-          <a-pagination v-if="pageCount > 1" :current="activePage" :page-size="pageSize" :total="visibleCards.length"
-            :locale="paginationLocale" :simple="isMobile" :show-size-changer="false" @change="handlePageChange" />
-          <a-select v-if="!isMobile" :value="pageSize" :options="pageSizeSelectOptions" class="page-size-select"
-            aria-label="每页条数" @change="handlePageSizeSelect" />
+          <a-pagination
+            v-if="pageCount > 1"
+            :current="activePage"
+            :page-size="pageSize"
+            :total="visibleCards.length"
+            :locale="paginationLocale"
+            :simple="isMobile"
+            :show-size-changer="false"
+            @change="handlePageChange"
+          />
+          <a-select
+            v-if="!isMobile"
+            :value="pageSize"
+            :options="pageSizeSelectOptions"
+            class="page-size-select"
+            aria-label="每页条数"
+            @change="handlePageSizeSelect"
+          />
         </div>
       </div>
     </a-card>
 
-    <a-modal v-model:visible="modalVisible" :title="isEdit ? '修改兑换码' : '添加兑换码'" :ok-text="isEdit ? '修改' : '添加'"
-      cancel-text="取消" @ok="handleSubmit" @cancel="handleCancel" :confirm-loading="submitLoading"
-      :width="isMobile ? '95%' : '800px'" :body-style="{ padding: isMobile ? '16px' : '24px' }">
-      <a-form ref="formRef" :model="formState" :rules="formRules" :label-col="isMobile ? { span: 24 } : { span: 6 }"
-        :wrapper-col="isMobile ? { span: 24 } : { span: 18 }" :label-align="isMobile ? 'left' : 'right'">
+    <a-modal
+      v-model:visible="modalVisible"
+      :title="isEdit ? '修改兑换码' : '添加兑换码'"
+      :ok-text="isEdit ? '修改' : '添加'"
+      cancel-text="取消"
+      @ok="handleSubmit"
+      @cancel="handleCancel"
+      :confirm-loading="submitLoading"
+      :width="isMobile ? '95%' : '800px'"
+      :body-style="{ padding: isMobile ? '16px' : '24px' }"
+    >
+      <a-form
+        ref="formRef"
+        :model="formState"
+        :rules="formRules"
+        :label-col="isMobile ? { span: 24 } : { span: 6 }"
+        :wrapper-col="isMobile ? { span: 24 } : { span: 18 }"
+        :label-align="isMobile ? 'left' : 'right'"
+      >
         <a-form-item label="兑换码" name="name">
           <a-input v-model:value="formState.name" placeholder="请输入兑换码" :disabled="isEdit" />
         </a-form-item>
@@ -162,13 +216,21 @@
         </a-form-item>
 
         <a-form-item label="修为" name="cultList">
-          <a-textarea v-model:value="cultListText" placeholder="请输入修为值，每行一个" :rows="isMobile ? 3 : 4"
-            @change="handleCultListChange" />
+          <a-textarea
+            v-model:value="cultListText"
+            placeholder="请输入修为值，每行一个"
+            :rows="isMobile ? 3 : 4"
+            @change="handleCultListChange"
+          />
         </a-form-item>
 
         <a-form-item label="灵石" name="lsList">
-          <a-textarea v-model:value="lsListText" placeholder="请输入灵石值，每行一个" :rows="isMobile ? 3 : 4"
-            @change="handleLsListChange" />
+          <a-textarea
+            v-model:value="lsListText"
+            placeholder="请输入灵石值，每行一个"
+            :rows="isMobile ? 3 : 4"
+            @change="handleLsListChange"
+          />
         </a-form-item>
 
         <template v-if="isEdit">
@@ -177,8 +239,14 @@
           <template v-if="formState.genera">
             <a-form-item label="使用记录" :wrapper-col="isMobile ? { span: 24 } : { span: 18 }">
               <div class="usage-management-inline">
-                <a-table :columns="usageTableColumns" :data-source="editUsageList" :pagination="false" size="small"
-                  bordered v-if="editUsageList.length > 0">
+                <a-table
+                  :columns="usageTableColumns"
+                  :data-source="editUsageList"
+                  :pagination="false"
+                  size="small"
+                  bordered
+                  v-if="editUsageList.length > 0"
+                >
                   <template #bodyCell="{ column, record, index }">
                     <template v-if="column.key === 'index'">
                       {{ index + 1 }}
@@ -213,8 +281,13 @@
                 <a-input v-model:value="singleUseForm.useId" placeholder="请输入使用人ID" />
               </a-form-item>
               <a-form-item label="使用时间">
-                <a-date-picker v-model:value="singleUseForm.useTime" show-time format="YYYY-MM-DD HH:mm:ss"
-                  placeholder="选择使用时间" style="width: 100%" />
+                <a-date-picker
+                  v-model:value="singleUseForm.useTime"
+                  show-time
+                  format="YYYY-MM-DD HH:mm:ss"
+                  placeholder="选择使用时间"
+                  style="width: 100%"
+                />
               </a-form-item>
             </template>
           </template>
@@ -222,13 +295,30 @@
       </a-form>
     </a-modal>
 
-    <a-modal v-model:visible="deleteUsageModalVisible" title="确认删除使用记录" ok-text="确认删除" cancel-text="取消"
-      @ok="confirmDeleteUsage" @cancel="deleteUsageModalVisible = false" :width="isMobile ? '95%' : '500px'">
+    <a-modal
+      v-model:visible="deleteUsageModalVisible"
+      title="确认删除使用记录"
+      ok-text="确认删除"
+      cancel-text="取消"
+      @ok="confirmDeleteUsage"
+      @cancel="deleteUsageModalVisible = false"
+      :width="isMobile ? '95%' : '500px'"
+    >
       <div class="delete-usage-content">
-        <a-alert message="删除确认" description="您确定要删除这条使用记录吗？此操作不可恢复！" type="warning" show-icon :closable="false"
-          style="margin-bottom: 16px" />
-        <a-descriptions :column="1" bordered size="small"
-          v-if="deleteUsageTarget !== null && editUsageList[deleteUsageTarget]">
+        <a-alert
+          message="删除确认"
+          description="您确定要删除这条使用记录吗？此操作不可恢复！"
+          type="warning"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 16px"
+        />
+        <a-descriptions
+          :column="1"
+          bordered
+          size="small"
+          v-if="deleteUsageTarget !== null && editUsageList[deleteUsageTarget]"
+        >
           <a-descriptions-item label="使用人ID">
             <span class="user-id-text">{{ editUsageList[deleteUsageTarget].userId }}</span>
           </a-descriptions-item>
@@ -239,25 +329,51 @@
       </div>
     </a-modal>
 
-    <a-modal v-model:visible="addUsageModalVisible" title="添加使用记录" ok-text="确认添加" cancel-text="取消" @ok="confirmAddUsage"
-      @cancel="addUsageModalVisible = false" :width="isMobile ? '95%' : '500px'">
+    <a-modal
+      v-model:visible="addUsageModalVisible"
+      title="添加使用记录"
+      ok-text="确认添加"
+      cancel-text="取消"
+      @ok="confirmAddUsage"
+      @cancel="addUsageModalVisible = false"
+      :width="isMobile ? '95%' : '500px'"
+    >
       <a-form :model="newUsageForm" :label-col="{ span: 6 }" :wrapper-col="{ span: 18 }">
         <a-form-item label="使用人ID" required>
           <a-input v-model:value="newUsageForm.userId" placeholder="请输入使用人ID" />
         </a-form-item>
         <a-form-item label="使用时间" required>
-          <a-date-picker v-model:value="newUsageForm.useTime" show-time format="YYYY-MM-DD HH:mm:ss"
-            placeholder="选择使用时间" style="width: 100%" />
+          <a-date-picker
+            v-model:value="newUsageForm.useTime"
+            show-time
+            format="YYYY-MM-DD HH:mm:ss"
+            placeholder="选择使用时间"
+            style="width: 100%"
+          />
         </a-form-item>
       </a-form>
     </a-modal>
 
-    <a-modal v-model:visible="deleteModalVisible" title="确认删除" ok-text="确认删除" cancel-text="取消" @ok="confirmDelete"
-      @cancel="cancelDelete" :confirm-loading="deleteLoading" :width="isMobile ? '95%' : '500px'"
-      :body-style="{ padding: isMobile ? '12px' : '24px' }">
+    <a-modal
+      v-model:visible="deleteModalVisible"
+      title="确认删除"
+      ok-text="确认删除"
+      cancel-text="取消"
+      @ok="confirmDelete"
+      @cancel="cancelDelete"
+      :confirm-loading="deleteLoading"
+      :width="isMobile ? '95%' : '500px'"
+      :body-style="{ padding: isMobile ? '12px' : '24px' }"
+    >
       <div class="delete-confirm-content">
-        <a-alert message="删除确认" description="您确定要删除以下兑换码吗？此操作不可恢复！" type="warning" show-icon :closable="false"
-          style="margin-bottom: 16px" />
+        <a-alert
+          message="删除确认"
+          description="您确定要删除以下兑换码吗？此操作不可恢复！"
+          type="warning"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 16px"
+        />
         <a-descriptions :column="isMobile ? 1 : 2" bordered size="small" class="delete-descriptions">
           <a-descriptions-item label="兑换码">
             <a-tag color="red">{{ deleteTarget?.name }}</a-tag>
@@ -292,16 +408,36 @@
       </div>
     </a-modal>
 
-    <a-modal v-model:visible="batchDeleteModalVisible" title="确认批量删除"
-      :ok-text="isMobile ? `删除(${selectedRowKeys.length})` : '确认删除'" cancel-text="取消" @ok="confirmBatchDelete"
-      @cancel="cancelBatchDelete" :confirm-loading="batchDeleteLoading" :width="isMobile ? '95%' : '800px'"
-      :body-style="{ padding: isMobile ? '12px' : '24px' }">
+    <a-modal
+      v-model:visible="batchDeleteModalVisible"
+      title="确认批量删除"
+      :ok-text="isMobile ? `删除(${selectedRowKeys.length})` : '确认删除'"
+      cancel-text="取消"
+      @ok="confirmBatchDelete"
+      @cancel="cancelBatchDelete"
+      :confirm-loading="batchDeleteLoading"
+      :width="isMobile ? '95%' : '800px'"
+      :body-style="{ padding: isMobile ? '12px' : '24px' }"
+    >
       <div class="delete-confirm-content">
-        <a-alert :message="`即将删除 ${selectedRowKeys.length} 个兑换码`" description="此操作不可恢复，请仔细核对以下兑换码信息！" type="error"
-          show-icon :closable="false" style="margin-bottom: 16px" />
+        <a-alert
+          :message="`即将删除 ${selectedRowKeys.length} 个兑换码`"
+          description="此操作不可恢复，请仔细核对以下兑换码信息！"
+          type="error"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 16px"
+        />
 
-        <a-table v-if="!isMobile" :columns="batchDeleteTableColumns" :data-source="batchDeleteList" :pagination="false"
-          size="small" :scroll="{ y: 300 }" bordered>
+        <a-table
+          v-if="!isMobile"
+          :columns="batchDeleteTableColumns"
+          :data-source="batchDeleteList"
+          :pagination="false"
+          size="small"
+          :scroll="{ y: 300 }"
+          bordered
+        >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'genera'">
               <a-tag :color="record.genera ? 'green' : 'orange'" size="small">
@@ -344,7 +480,7 @@
               <span class="delete-label">类型：</span>
               <a-tag :color="record.genera ? 'green' : 'orange'" size="small">{{
                 record.genera ? '通用' : '专属'
-                }}</a-tag>
+              }}</a-tag>
             </div>
             <div class="delete-card-item">
               <span class="delete-label">使用状态：</span>
@@ -979,9 +1115,10 @@ const setFormData = (data) => {
     editUsageList.value = []
     singleUseForm.isUsed = data.useStatus === 1
     singleUseForm.useId = data.useId || ''
-    singleUseForm.useTime = data.useTime
-      ? dayjs.unix(typeof data.useTime === 'string' ? parseInt(data.useTime) : data.useTime)
+    const parsedUseTime = data.useTime
+      ? dayjs.unix(typeof data.useTime === 'string' ? parseInt(data.useTime, 10) : data.useTime)
       : null
+    singleUseForm.useTime = parsedUseTime && parsedUseTime.isValid() ? parsedUseTime : null
   }
 }
 
@@ -1035,6 +1172,33 @@ const handleLsListChange = (e) => {
 const handleSubmit = async () => {
   try {
     await formRef.value.validate()
+
+    if (![...formState.cultList, ...formState.lsList].every((value) => Number.isSafeInteger(value))) {
+      message.warning('修为/灵石奖励必须为安全整数')
+      return
+    }
+
+    if (isEdit.value || formState.genera) {
+      if (formState.genera) {
+        const invalidUsage = editUsageList.value.some(
+          (item) => !String(item.userId || '').trim() || !item.useTime || !Number.isFinite(Number(item.useTime))
+        )
+        if (invalidUsage) {
+          message.warning('请完善通用兑换码的使用人和使用时间')
+          return
+        }
+      } else if (singleUseForm.isUsed) {
+        if (!String(singleUseForm.useId || '').trim()) {
+          message.warning('请输入使用人ID')
+          return
+        }
+        if (!singleUseForm.useTime || !singleUseForm.useTime.isValid?.()) {
+          message.warning('请选择使用时间')
+          return
+        }
+      }
+    }
+
     submitLoading.value = true
 
     const action = isEdit.value ? 'modify' : 'add'
@@ -1055,7 +1219,7 @@ const handleSubmit = async () => {
           editUsageList.value.length > 0 ? JSON.stringify(editUsageList.value.map((item) => item.userId)) : '[]'
         postData.useTime =
           editUsageList.value.length > 0
-            ? JSON.stringify(editUsageList.value.map((item) => parseInt(item.useTime)))
+            ? JSON.stringify(editUsageList.value.map((item) => Math.floor(Number(item.useTime))))
             : '[]'
       } else {
         postData.useStatus = singleUseForm.isUsed ? 1 : 0

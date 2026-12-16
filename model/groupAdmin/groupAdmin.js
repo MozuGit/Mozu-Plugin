@@ -11,8 +11,13 @@ export default class GroupAdmin {
    * @returns {Promise<Object>} 群成员禁言对象数组
    */
   async getMuteList() {
-    const { members: result } = await this.api.getGroupMuteInfo()
-    return result
+    try {
+      const result = await this.api.getGroupMuteInfo()
+      return Array.isArray(result?.members) ? result.members : []
+    } catch (error) {
+      if (typeof logger !== 'undefined') logger.warn?.(`[魔族陌][群管] 获取禁言列表失败：${error?.message || error}`)
+      return []
+    }
   }
 
   /**

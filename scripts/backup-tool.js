@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { parseJsonRecords } from './backupJson.js'
 import { MzbError, MZB_EXT, buildMzbBuffer, decodeRecords, isMzbBuffer, openMzbBuffer } from './mzb.js'
 
 const USAGE = `用法：node scripts/backup-tool.js <命令> [参数]
@@ -53,23 +54,6 @@ function parseArgs(args) {
   return { positional, flags, values }
 }
 
-function normalizeJsonRecords(content) {
-  let text = String(content ?? '').trim()
-  if (!text) throw new Error('备份文件为空')
-  if (!text.startsWith('[')) text = '[' + text
-  if (!text.endsWith(']')) text = text + ']'
-  text = text.replace(/,\s*([}\]])/g, '$1').replace(/,\s*,/g, ',')
-
-  let records
-  try {
-    records = JSON.parse(text)
-  } catch (error) {
-    throw new Error(`不是有效的 JSON 记录数组：${error?.message || error}`)
-  }
-  if (!Array.isArray(records)) throw new Error('不是有效的 JSON 记录数组')
-  return records
-}
-
 function readBackupFile(filePath) {
   const buffer = fs.readFileSync(filePath)
 
@@ -79,7 +63,7 @@ function readBackupFile(filePath) {
       buffer,
       header: null,
       trailer: null,
-      records: normalizeJsonRecords(buffer.toString('utf8'))
+      records: parseJsonRecords(buffer)
     }
   }
 
@@ -136,7 +120,11 @@ function commandInspect(args) {
   console.log(
     `大小：${formatSize(info.buffer.length)}（payload ${formatSize(info.header.payloadEnd - info.header.payloadStart)}）`
   )
-  console.log(`CRC32：通过（0x${checksum.toString(16).padStart(8, '0')}）`)
+  console.log(
+    info.header.hasChecksum && typeof checksum === 'number'
+      ? `CRC32：通过（0x${checksum.toString(16).padStart(8, '0')}）`
+      : 'CRC32：未启用 CRC（文件未写入校验值）'
+  )
   console.log(`类型分布：${describeTypes(info.records)}`)
   console.log(`带 TTL：${info.records.filter((record) => record?.ttl).length}`)
   console.log(`示例 key：${sampleKeys(info.records) || '无'}`)
@@ -151,7 +139,7 @@ function commandVerify(args) {
   const buffer = fs.readFileSync(filePath)
 
   if (!isMzbBuffer(buffer)) {
-    const records = normalizeJsonRecords(buffer.toString('utf8'))
+    const records = parseJsonRecords(buffer)
     console.log(`✓ ${path.basename(filePath)}：旧版 JSON，${records.length} 条记录`)
     return
   }
@@ -165,8 +153,9 @@ function commandVerify(args) {
       `记录数与文件尾声明不一致（实际 ${recordCount}，文件记录 ${trailer.recordCount}），备份文件可能已损坏`
     )
   }
+  const checksumStatus = header.hasChecksum ? 'CRC32 校验通过' : '未启用 CRC（仅校验结构与记录数）'
   console.log(
-    `✓ ${path.basename(filePath)}：MZB v${header.version}，${recordCount} 条记录，CRC32 校验通过` +
+    `✓ ${path.basename(filePath)}：MZB v${header.version}，${recordCount} 条记录，${checksumStatus}` +
       (header.obfuscated ? '，混淆数据解混淆正常' : '')
   )
 }
@@ -194,7 +183,7 @@ function commandPack(args) {
   if (!inputFile || !outputFile) throw new Error('用法：pack <in.json> <out.mzb> [--created 时间]')
 
   const createdAt = parseTimestamp(values['--created'])
-  const records = normalizeJsonRecords(fs.readFileSync(path.resolve(inputFile), 'utf8'))
+  const records = parseJsonRecords(fs.readFileSync(path.resolve(inputFile), 'utf8'))
   const buffer = buildMzbBuffer(records, { createdAt })
 
   const target = path.resolve(outputFile)
@@ -241,9 +230,11 @@ function commandConvert(args) {
     }
 
     try {
-      const records = normalizeJsonRecords(fs.readFileSync(source, 'utf8'))
+      const records = parseJsonRecords(fs.readFileSync(source, 'utf8'))
       const createdAt = fs.statSync(source).mtimeMs
-      fs.writeFileSync(target, buildMzbBuffer(records, { createdAt }))
+      const buffer = buildMzbBuffer(records, { createdAt })
+      fs.writeFileSync(target, buffer)
+      // 只有 .mzb 成功写入磁盘后才删除源 .json，避免转换失败丢掉源数据
       if (deleteSource) fs.unlinkSync(source)
       converted += 1
       console.log(`✓ ${name} → ${path.basename(target)}（${records.length} 条记录）`)

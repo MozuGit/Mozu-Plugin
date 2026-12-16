@@ -4,7 +4,7 @@ import Config from '#Config'
 import { Button, xiuxian } from '../index.js'
 import { mqqapi, laTex } from '../../../lib/protocol.js'
 import { Version } from '../../Config/Version.js'
-import { toPlainText } from './textStyle.js'
+import { toPlainText, escapeMarkdown } from './textStyle.js'
 
 async function xiuxianText(msg, user_id, at, isMaster) {
   msg = msg.trim()
@@ -590,8 +590,8 @@ const commandHandlers = {
           '***',
           '**我的宗门信息**',
           '>宗门ID：' + userInfo.sectInfo.id,
-          '宗门名称：' + userInfo.sectInfo.name,
-          '宗门简介：' + userInfo.sectInfo.desc,
+          '宗门名称：' + escapeMarkdown(userInfo.sectInfo.name),
+          '宗门简介：' + escapeMarkdown(userInfo.sectInfo.desc),
           '***',
           '>宗门人数：' + userInfo.sectInfo.member + ' / ' + userInfo.sectInfo.max,
           '宗主ID：' + userInfo.sectInfo.owner,
@@ -1007,6 +1007,8 @@ const prefixHandlers = [
             ].join('\n')
           )
           break
+        case 'cult_lack':
+        case 'lack_cult':
         case 'cult_back':
           Text.push(
             [
@@ -1306,7 +1308,8 @@ const prefixHandlers = [
       } else {
         const pills = []
         const arts = []
-        const { pills: pillData, arts: artData } = Config.xiuxian.drop
+        const pillData = Array.isArray(Config.xiuxian.drop?.pills) ? Config.xiuxian.drop.pills : []
+        const artData = Array.isArray(Config.xiuxian.drop?.arts) ? Config.xiuxian.drop.arts : []
         for (let i = 0, len = pillData.length; i < len; i++) {
           if (pillData[i].fromSecretRealmID === secretRealm_id) {
             pills.push('>- ' + pillData[i].name)
@@ -1352,11 +1355,12 @@ const prefixHandlers = [
       if (!secretRealmInfo) {
         Text.push(['<@' + user_id + '>', '***', '**秘境ID不存在**', '>请确认秘境ID是否正确', '***'].join('\n'))
       } else {
-        const pills = Config.xiuxian.drop.pills.filter((pill) => pill.fromSecretRealmID === secretRealm_id)
-        const arts = Config.xiuxian.drop.arts.filter((art) => art.fromSecretRealmID === secretRealm_id)
-        secretRealmInfo.pills = pills
-        secretRealmInfo.arts = arts
-        const value = await xiuxian.exploreSecretRealm(id, secretRealmInfo, count)
+        const availablePills = Array.isArray(Config.xiuxian.drop?.pills) ? Config.xiuxian.drop.pills : []
+        const availableArts = Array.isArray(Config.xiuxian.drop?.arts) ? Config.xiuxian.drop.arts : []
+        const pills = availablePills.filter((pill) => pill.fromSecretRealmID === secretRealm_id)
+        const arts = availableArts.filter((art) => art.fromSecretRealmID === secretRealm_id)
+        const realmInfo = { ...secretRealmInfo, pills, arts }
+        const value = await xiuxian.exploreSecretRealm(id, realmInfo, count)
         const userInfo = await xiuxian.getUserInfo(id)
         switch (value.event) {
           case 'explore_secret_realm':
@@ -2023,6 +2027,7 @@ const prefixHandlers = [
           let fortwoListText = []
           for (const fortwo of value.data.fortwoList) {
             const fortwoUserInfo = await xiuxian.getUserInfo(fortwo.id)
+            if (!fortwoUserInfo) continue
             fortwoListText.push(
               [
                 '>ID：' + fortwo.id,
@@ -2043,6 +2048,22 @@ const prefixHandlers = [
               '***',
               ...(fortwoListText.length ? fortwoListText : ['>没有玩家向你发起双修', '***'])
             ].join('\n')
+          )
+          break
+        case 'fortwo_expired':
+          Text.push(['<@' + user_id + '>', '***', '**双修邀请已过期**', '>请等待对方重新发起双修', '***'].join('\n'))
+          break
+        case 'target_in_retreat':
+          Text.push(['<@' + user_id + '>', '***', '**对方当前正在闭关**', '>暂时无法双修', '***'].join('\n'))
+          break
+        case 'target_fortwo_max_count':
+          Text.push(['<@' + user_id + '>', '***', '**对方今日双修次数已达上限**', '>明天再来双修吧', '***'].join('\n'))
+          break
+        case 'target_fortwo_cd':
+          Text.push(
+            ['<@' + user_id + '>', '***', '**对方当前正在CD中...**', '>剩余：' + value.data.outTime + '秒', '***'].join(
+              '\n'
+            )
           )
           break
         case 'fortwo_cd':
@@ -2100,8 +2121,8 @@ const prefixHandlers = [
             '***',
             '**宗门信息**',
             '>宗门ID：' + sectInfo.id,
-            '宗门名称：' + sectInfo.name,
-            '宗门简介：' + sectInfo.desc,
+            '宗门名称：' + escapeMarkdown(sectInfo.name),
+            '宗门简介：' + escapeMarkdown(sectInfo.desc),
             '***',
             '>宗门人数：' + sectInfo.member + ' / ' + sectInfo.max,
             '宗主ID：' + sectInfo.owner,
@@ -2474,7 +2495,7 @@ const prefixHandlers = [
               '<@' + user_id + '>',
               '***',
               '**设置宗门名称成功**',
-              '>宗门名称：' + msg.replace(/#?设置宗门名称/, '').trim(),
+              '>宗门名称：' + escapeMarkdown(msg.replace(/#?设置宗门名称/, '').trim()),
               '***'
             ].join('\n')
           )
@@ -2557,7 +2578,7 @@ const prefixHandlers = [
               '<@' + user_id + '>',
               '***',
               '**设置宗门简介成功**',
-              '>宗门简介：' + msg.replace(/#?设置宗门简介/, '').trim(),
+              '>宗门简介：' + escapeMarkdown(msg.replace(/#?设置宗门简介/, '').trim()),
               '***'
             ].join('\n')
           )
@@ -2662,7 +2683,7 @@ const prefixHandlers = [
             sectNameAuditListText.push(
               [
                 '>宗门ID：' + ID,
-                '待审核名称：' + name,
+                '待审核名称：' + escapeMarkdown(name),
                 (await mqqapi.command('[审核通过]', '宗门名称审核通过' + ID, true)) +
                   '      ' +
                   (await mqqapi.command('[审核驳回]', '宗门名称审核拒绝' + ID, true)),
@@ -2720,7 +2741,7 @@ const prefixHandlers = [
             sectNameAuditListText.push(
               [
                 '>宗门ID：' + ID,
-                '待审核简介：' + name,
+                '待审核简介：' + escapeMarkdown(name),
                 (await mqqapi.command('[审核通过]', '宗门简介审核通过' + ID, true)) +
                   '      ' +
                   (await mqqapi.command('[审核驳回]', '宗门简介审核拒绝' + ID, true)),
@@ -2832,6 +2853,9 @@ const prefixHandlers = [
         case 'no_permissions':
           Text.push(['<@' + user_id + '>', '***', '**权限不足**', '>请确认你是否有足够的权限', '***'].join('\n'))
           break
+        case 'cdk_busy':
+          Text.push(['<@' + user_id + '>', '***', '**兑换码操作太频繁**', '>请稍后再试', '***'].join('\n'))
+          break
       }
       Text.push(Button.cdk)
     }
@@ -2839,7 +2863,7 @@ const prefixHandlers = [
   {
     prefix: /^#?删除(全部)?兑换码/,
     handler: async (id, user_id, Text, msg, at, isMaster) => {
-      const value = await xiuxian.delCdkey(msg.replace(/#?使用兑换码/, '').trim(), isMaster)
+      const value = await xiuxian.delCdkey(msg.trim(), isMaster)
       switch (value.event) {
         case 'del_cdks':
           Text.push(
@@ -2862,6 +2886,9 @@ const prefixHandlers = [
           Text.push(
             ['<@' + user_id + '>', '***', '**删除失败**', '>格式错误', '正确格式：删除兑换码xxx', '***'].join('\n')
           )
+          break
+        case 'cdk_busy':
+          Text.push(['<@' + user_id + '>', '***', '**兑换码操作太频繁**', '>请稍后再试', '***'].join('\n'))
           break
       }
       Text.push(Button.cdk)
@@ -2908,19 +2935,33 @@ const prefixHandlers = [
           )
           break
         case 'cdk_used':
-          Text.push(
-            [
-              '<@' + user_id + '>',
-              '***',
-              value.data.useId ? '**兑换码已被使用**' : '**兑换码不可重复使用**',
-              ...(value.data.useId ? ['>使用ID：' + (await xiuxian.init(value.data.useId)).data.id] : []),
-              (value.data.useId ? '' : '>') + '使用时间：' + formatTime(value.data.useTime),
-              '***'
-            ].join('\n')
-          )
+          {
+            let usedIdText = ''
+            if (value.data.useId) {
+              usedIdText = String(value.data.useId)
+              if (await xiuxian.hasPlayer(value.data.useId)) {
+                const usedPlayer = await xiuxian.init(value.data.useId)
+                if (usedPlayer?.data?.id !== undefined) usedIdText = String(usedPlayer.data.id)
+              }
+              usedIdText = escapeMarkdown(usedIdText)
+            }
+            Text.push(
+              [
+                '<@' + user_id + '>',
+                '***',
+                value.data.useId ? '**兑换码已被使用**' : '**兑换码不可重复使用**',
+                ...(value.data.useId ? ['>使用ID：' + usedIdText] : []),
+                (value.data.useId ? '' : '>') + '使用时间：' + formatTime(value.data.useTime),
+                '***'
+              ].join('\n')
+            )
+          }
           break
         case 'invalid_cdk':
           Text.push(['<@' + user_id + '>', '***', '**兑换码不存在**', '>请确认兑换码是否存在', '***'].join('\n'))
+          break
+        case 'cdk_busy':
+          Text.push(['<@' + user_id + '>', '***', '**兑换码操作太频繁**', '>请稍后再试', '***'].join('\n'))
           break
       }
       Text.push(Button.xiuxian)
@@ -2986,7 +3027,11 @@ async function buildUserInfo(userInfo) {
     '>**' + (await mqqapi.command('性别：' + userInfo.sex, '设置性别')) + '**',
     '>**' +
       (userInfo.sectInfo.id !== 0
-        ? await mqqapi.command('宗门：' + userInfo.sectInfo.name + '    ID：' + userInfo.sectInfo.id, '我的宗门', true)
+        ? await mqqapi.command(
+            '宗门：' + escapeMarkdown(userInfo.sectInfo.name) + '    ID：' + userInfo.sectInfo.id,
+            '我的宗门',
+            true
+          )
         : await mqqapi.command('未加入宗门', '加入宗门')) +
       '**'
   ]
@@ -3027,10 +3072,10 @@ async function buildSectList(sectInfos) {
   for (let item of sectInfos) {
     sectList.push(
       [
-        '**宗门：' + item.name + '  ID：' + item.id + '**',
+        '**宗门：' + escapeMarkdown(item.name) + '  ID：' + item.id + '**',
         '>宗主：' + item.owner + '  等级：' + item.level,
         '人数：' + item.memberNum + ' / ' + item.memberMax,
-        '简介：' + item.desc,
+        '简介：' + escapeMarkdown(item.desc),
         await mqqapi.command('点击加入宗门', '加入宗门' + item.id),
         '***'
       ].join('\n')
@@ -3071,8 +3116,19 @@ function mergeItems(arr) {
  * @returns {string} 格式化时间
  */
 function formatTime(timestamp) {
-  const time = timestamp.toString().length === 10 ? timestamp * 1000 : timestamp
+  if (timestamp === null || timestamp === undefined || timestamp === '') {
+    return '未知时间'
+  }
+  const raw = String(timestamp)
+  const numeric = /^\d+$/.test(raw) ? Number(raw) : NaN
+  if (Number.isFinite(numeric) && numeric <= 0) {
+    return '未知时间'
+  }
+  const time = Number.isFinite(numeric) ? (raw.length === 10 ? numeric * 1000 : numeric) : timestamp
   const d = new Date(time)
+  if (Number.isNaN(d.getTime())) {
+    return '未知时间'
+  }
 
   const year = d.getFullYear()
   const month = String(d.getMonth() + 1).padStart(2, '0')

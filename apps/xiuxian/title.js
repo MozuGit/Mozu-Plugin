@@ -55,13 +55,18 @@ export class MozuXiuxianTitle extends plugin {
       const result = await pipeline.exec()
       let titleLists = []
       for (let titleList of result) {
-        titleList = JSON.parse(titleList[1] || '[]')
-        titleLists.push(titleList)
+        let parsed = []
+        try {
+          parsed = JSON.parse(titleList?.[1] || '[]')
+        } catch {
+          parsed = []
+        }
+        titleLists.push(Array.isArray(parsed) ? parsed.filter((item) => item && typeof item === 'object') : [])
       }
       const updatePipeline = Redis.pipeline()
       for (let title of titles) {
         let titleList = titleLists[index]
-        const titleIndex = titleList.find((item) => item.title === title)
+        const titleIndex = titleList.find((item) => item && typeof item === 'object' && item.title === title)
         if (!titleIndex) {
           titleList.push({
             title: title,
@@ -98,17 +103,35 @@ export class MozuXiuxianTitle extends plugin {
     const updatePipeline = Redis.pipeline()
     results.forEach(([err, data], index) => {
       const id = ids[index]
+      if (!data || (data[0] === null && data[1] === null)) {
+        updatePipeline.srem('Mozu:xiuxian:title:owners', id)
+        return
+      }
       let titleIndex = parseInt(data[0], 10)
       if (isNaN(titleIndex) || titleIndex < 0) titleIndex = -1
-      const titleLists = JSON.parse(data[1] || '[]')
+      let titleLists = []
+      try {
+        const parsed = JSON.parse(data?.[1] || '[]')
+        titleLists = Array.isArray(parsed) ? parsed.filter((item) => item && typeof item === 'object') : []
+      } catch {
+        titleLists = []
+      }
       const indexes = titleLists.reduce((acc, title, index) => {
-        if (title.validTime !== 0 && title.validTime <= nowTime) acc.push(index)
+        if (title && typeof title === 'object' && title.validTime !== 0 && title.validTime <= nowTime) acc.push(index)
         return acc
       }, [])
-      if (indexes.includes(titleIndex - 1)) titleIndex = -1
+      const selectedIndex = titleIndex - 1
+      if (selectedIndex >= 0) {
+        if (indexes.includes(selectedIndex)) {
+          titleIndex = -1
+        } else {
+          titleIndex -= indexes.filter((index) => index < selectedIndex).length
+        }
+      }
       for (let i = indexes.length - 1; i >= 0; i--) {
         titleLists.splice(indexes[i], 1)
       }
+      if (titleIndex <= 0 || titleIndex > titleLists.length) titleIndex = -1
       updatePipeline.hmset(`Mozu:xiuxian:playerInfo:${id}`, {
         称号: titleIndex,
         称号列表: JSON.stringify(titleLists)

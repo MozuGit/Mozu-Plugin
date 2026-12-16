@@ -7,6 +7,72 @@ import _ from 'lodash'
 import { Version } from './Version.js'
 import { YamlReader } from './YamlReader.js'
 
+const SAFE_CONFIG_NAME_RE = /^[A-Za-z0-9_-]+$/
+const UNSAFE_CONFIG_SEGMENTS = new Set(['__proto__', 'prototype', 'constructor'])
+
+/**
+ * 校验配置 key
+ * @param {unknown} keyPath
+ * @returns {boolean}
+ */
+function isSafeConfigKey(keyPath) {
+  if (typeof keyPath !== 'string' || keyPath.length === 0 || keyPath.length > 200) return false
+  return keyPath.split('.').every((segment) => {
+    return (
+      segment.length > 0 &&
+      segment.length <= 100 &&
+      SAFE_CONFIG_NAME_RE.test(segment) &&
+      !UNSAFE_CONFIG_SEGMENTS.has(segment)
+    )
+  })
+}
+
+/**
+ * 判断是否为普通对象
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * 递归合并默认配置与用户配置
+ * @param {unknown} defaults
+ * @param {unknown} user
+ * @returns {unknown}
+ */
+function mergeConfig(defaults, user) {
+  if (!isPlainObject(defaults)) return user ?? defaults ?? {}
+  if (!isPlainObject(user)) return user ?? defaults
+  const result = { ...defaults }
+  for (const key of Object.keys(user)) {
+    if (UNSAFE_CONFIG_SEGMENTS.has(key)) continue
+    const userValue = user[key]
+    if (userValue === null || userValue === undefined) {
+      if (Object.prototype.hasOwnProperty.call(defaults, key)) {
+        result[key] = defaults[key]
+      } else {
+        delete result[key]
+      }
+      continue
+    }
+    if (isPlainObject(defaults[key]) && isPlainObject(userValue)) {
+      result[key] = mergeConfig(defaults[key], userValue)
+    } else {
+      result[key] = userValue
+    }
+  }
+  return result
+}
+
+function logConfigWarn(message) {
+  try {
+    if (typeof logger !== 'undefined') logger.warn?.(message)
+    else console.warn(message)
+  } catch {}
+}
+
 let yzCfg
 try {
   yzCfg = (await import(Version.Plugin_Path + '/../../lib/config/config.js')).default
@@ -53,10 +119,12 @@ class Cfg {
   }
 
   /** 初始化配置 */
-  initCfg() {
-    for (const dirCfgName of this.dirCfgNames) {
-      const dirCfgPath = path.join(Version.Plugin_Path, 'config', dirCfgName, 'config')
-      const defCfgPath = path.join(Version.Plugin_Path, 'config', dirCfgName, 'default')
+  initCfg(dirCfgName = null) {
+    const names = dirCfgName ? [dirCfgName] : this.dirCfgNames
+    for (const dirName of names) {
+      if (!this.dirCfgNames.includes(dirName)) continue
+      const dirCfgPath = path.join(this.cfgRoot, dirName, 'config')
+      const defCfgPath = path.join(this.cfgRoot, dirName, 'default')
       if (!fs.existsSync(dirCfgPath)) {
         fs.mkdirSync(dirCfgPath, { recursive: true })
       }
@@ -71,22 +139,14 @@ class Cfg {
           if (!fs.existsSync(userCfgPath)) {
             fs.copyFileSync(path.join(defCfgPath, file), userCfgPath)
           }
-          this.watch(userCfgPath, name, dirCfgName)
+          this.watch(userCfgPath, name, dirName)
         })
     }
   }
 
   /** 读取默认或用户配置 */
   getDefOrConfig(dirCfgName, name) {
-    const defConfig = this.getDefSet(dirCfgName, name)
-    const userConfig = this.getConfig(dirCfgName, name)
-    const config = { ...defConfig, ...userConfig }
-    for (const key of Object.keys(defConfig)) {
-      if (config[key] === null || config[key] === undefined) {
-        config[key] = defConfig[key]
-      }
-    }
-    return config
+    return mergeConfig(this.getDefSet(dirCfgName, name), this.getConfig(dirCfgName, name))
   }
 
   /** 默认配置 */
@@ -124,18 +184,50 @@ class Cfg {
     if (this.watcher[key]) return
     const watcher = chokidar.watch(file, { persistent: true })
     this.watcher[key] = watcher
+    watcher.on('error', (error) => {
+      logConfigWarn(`[Mozu-Plugin][Config] 监听配置文件失败：${file} —— ${error?.message || error}`)
+    })
     watcher.on(
       'change',
       _.debounce(async () => {
-        const oldConfig = _.cloneDeep(this.configCache[key] || {})
-        delete this.configCache[key]
-        this.configCache[key] = new YamlReader(file).jsonData
-        const changes = this.findDifference(oldConfig, this.configCache[key])
-        for (const changeKey in changes) {
-          const value = changes[changeKey]
+        try {
+          const oldConfig = _.cloneDeep(this.configCache[key] || {})
+          const nextConfig = new YamlReader(file).jsonData
+          this.configCache[key] = nextConfig
+          const changes = this.findDifference(oldConfig, nextConfig)
+          for (const changeKey in changes) {
+            const value = changes[changeKey]
+          }
+        } catch (error) {
+          logConfigWarn(`[Mozu-Plugin][Config] 重新读取配置失败，保留旧配置：${file} —— ${error?.message || error}`)
         }
       }, 500)
     )
+  }
+
+  /**
+   * 重新加载指定模块的配置
+   * @param {string} dirCfgName
+   * @returns {Promise<boolean>}
+   */
+  async reload(dirCfgName) {
+    if (typeof dirCfgName !== 'string' || !this.dirCfgNames.includes(dirCfgName)) return false
+    const prefix = `${dirCfgName}.`
+    const closing = []
+    for (const key of Object.keys(this.watcher)) {
+      if (!key.startsWith(prefix)) continue
+      const watcher = this.watcher[key]
+      delete this.watcher[key]
+      try {
+        closing.push(Promise.resolve(watcher?.close?.()))
+      } catch {}
+    }
+    await Promise.allSettled(closing)
+    for (const key of Object.keys(this.configCache)) {
+      if (key.startsWith(prefix)) delete this.configCache[key]
+    }
+    this.initCfg(dirCfgName)
+    return true
   }
 
   /** 获取所有配置 */
@@ -163,9 +255,19 @@ class Cfg {
 
   /** 修改配置 */
   modify(dirCfgName, name, key, value) {
-    let filePath = path.join(Version.Plugin_Path, 'config', dirCfgName, 'config', `${name}.yaml`)
+    if (!this.dirCfgNames.includes(dirCfgName)) return false
+    if (typeof name !== 'string' || !SAFE_CONFIG_NAME_RE.test(name)) return false
+    if (!isSafeConfigKey(key)) return false
+    if (value === undefined) return false
+
+    const configDir = path.resolve(this.cfgRoot, dirCfgName, 'config')
+    const filePath = path.resolve(configDir, `${name}.yaml`)
+    if (path.dirname(filePath) !== configDir) return false
+
     if (!fs.existsSync(filePath)) {
-      const defFilePath = path.join(Version.Plugin_Path, 'config', dirCfgName, 'default', `${name}.yaml`)
+      const defaultDir = path.resolve(this.cfgRoot, dirCfgName, 'default')
+      const defFilePath = path.resolve(defaultDir, `${name}.yaml`)
+      if (path.dirname(defFilePath) !== defaultDir) return false
       if (fs.existsSync(defFilePath)) {
         const dirPath = path.dirname(filePath)
         if (!fs.existsSync(dirPath)) {

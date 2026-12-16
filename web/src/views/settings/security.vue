@@ -123,6 +123,16 @@
           />
 
           <div class="modal-field">
+            <span class="modal-label">当前密码</span>
+            <a-input-password
+              v-model:value="disablePassword"
+              placeholder="请输入当前访问密码"
+              size="large"
+              autocomplete="current-password"
+            />
+          </div>
+
+          <div class="modal-field">
             <span class="modal-label">验证码</span>
             <a-input
               v-model:value="disableToken"
@@ -155,8 +165,18 @@
             show-icon
             class="modal-alert"
             message="请妥善备份密钥"
-            description="密钥丢失后只能通过服务器终端获取验证码后重置密码，请务必妥善保存"
+            description="密钥丢失后将无法登录：可在锅巴面板执行「强制关闭 TOTP」，或由服务器管理员编辑 config/panel/config/login.yaml 将 totp.enabled 设为 false 后再重置密码"
           />
+
+          <div class="modal-field">
+            <span class="modal-label">当前密码</span>
+            <a-input-password
+              v-model:value="enableForm.password"
+              placeholder="请输入当前访问密码"
+              size="large"
+              autocomplete="current-password"
+            />
+          </div>
 
           <div v-if="!pendingSecret" class="totp-intro">
             <span class="totp-intro__icon">
@@ -323,8 +343,9 @@ const disabling = ref(false)
 const pendingSecret = ref('')
 const qrcode = ref('')
 const countdown = ref(0)
-const enableForm = reactive({ token: '' })
+const enableForm = reactive({ password: '', token: '' })
 const disableToken = ref('')
+const disablePassword = ref('')
 let timer = null
 
 const passwordVisible = ref(false)
@@ -405,7 +426,9 @@ const resetPending = () => {
 
 const openTotpModal = () => {
   disableToken.value = ''
+  disablePassword.value = ''
   enableForm.token = ''
+  enableForm.password = ''
   if (!tfaEnabled.value) {
     resetPending()
   }
@@ -416,6 +439,8 @@ const handleTotpCancel = () => {
   totpVisible.value = false
   resetPending()
   disableToken.value = ''
+  disablePassword.value = ''
+  enableForm.password = ''
 }
 
 const copySecret = async () => {
@@ -428,9 +453,15 @@ const copySecret = async () => {
 }
 
 const handleCreate = async () => {
+  if (!enableForm.password) {
+    return message.warning('请输入当前访问密码')
+  }
   creating.value = true
   try {
-    const response = await requestRaw('/api/login/tfa?action=create', { method: 'POST' })
+    const response = await requestRaw('/api/login/tfa?action=create', {
+      method: 'POST',
+      body: JSON.stringify({ password: enableForm.password })
+    })
     if (!totpVisible.value) return
     if (!response.success) {
       return message.error(response.message || '生成密钥失败')
@@ -461,6 +492,9 @@ const handleCreate = async () => {
 }
 
 const handleEnable = async () => {
+  if (!enableForm.password) {
+    return message.warning('请输入当前访问密码')
+  }
   if (!/^\d{6}$/.test(enableForm.token.trim())) {
     return message.error('请输入 6 位数字验证码')
   }
@@ -469,13 +503,14 @@ const handleEnable = async () => {
   try {
     const response = await requestRaw('/api/login/tfa?action=enable', {
       method: 'POST',
-      body: JSON.stringify({ token: enableForm.token.trim() })
+      body: JSON.stringify({ password: enableForm.password, token: enableForm.token.trim() })
     })
 
     if (response.success) {
       tfaEnabled.value = true
       totpVisible.value = false
       resetPending()
+      enableForm.password = ''
       message.success(response.message || '双重验证启用成功')
     } else {
       message.error(response.message || '启用失败')
@@ -491,6 +526,9 @@ const handleEnable = async () => {
 }
 
 const handleDisable = async () => {
+  if (!disablePassword.value) {
+    return message.warning('请输入当前访问密码')
+  }
   if (!/^\d{6}$/.test(disableToken.value.trim())) {
     return message.error('请输入 6 位数字验证码')
   }
@@ -499,13 +537,14 @@ const handleDisable = async () => {
   try {
     const response = await requestRaw('/api/login/tfa?action=delete', {
       method: 'POST',
-      body: JSON.stringify({ token: disableToken.value.trim() })
+      body: JSON.stringify({ password: disablePassword.value, token: disableToken.value.trim() })
     })
 
     if (response.success) {
       tfaEnabled.value = false
       totpVisible.value = false
       disableToken.value = ''
+      disablePassword.value = ''
       message.success(response.message || '双重验证关闭成功')
     } else {
       message.error(response.message || '关闭失败')
@@ -536,6 +575,9 @@ const handleChangePassword = async () => {
   }
   if (passwordForm.newPassword.length < 6) {
     return message.warning('新密码至少需要 6 位')
+  }
+  if (passwordForm.newPassword.length > 128) {
+    return message.warning('新密码不能超过 128 位')
   }
   if (passwordForm.newPassword !== passwordForm.confirmPassword) {
     return message.warning('两次输入的新密码不一致')
@@ -576,6 +618,7 @@ const handleLogout = async () => {
   const token = localStorage.getItem('token')
   try {
     await fetch('/api/login?action=exit', {
+      method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`
       }

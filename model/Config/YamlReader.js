@@ -15,7 +15,12 @@ export class YamlReader {
   /** 初始化 YAML 解析 */
   initYaml() {
     if (!fs.existsSync(this.yamlPath)) fs.writeFileSync(this.yamlPath, '', 'utf8')
-    this.document = YAML.parseDocument(fs.readFileSync(this.yamlPath, 'utf8')) || new YAML.Document()
+    const document = YAML.parseDocument(fs.readFileSync(this.yamlPath, 'utf8'))
+    if (document?.errors?.length) {
+      const message = document.errors.map((error) => error.message).join('; ')
+      throw new Error(`YAML 语法错误（${this.yamlPath}）：${message}`)
+    }
+    this.document = document || new YAML.Document()
 
     if (this.isWatch && !this.watcher) {
       this.watcher = chokidar.watch(this.yamlPath).on(

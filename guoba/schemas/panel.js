@@ -124,8 +124,8 @@ export default [
     component: 'InputNumber',
     componentProps: {
       placeholder: '请输入最大验证码尝试次数',
-      min: -1,
-      step: 86400,
+      min: 1,
+      step: 1,
       style: {
         width: '180px'
       }

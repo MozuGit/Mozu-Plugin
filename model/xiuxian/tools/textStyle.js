@@ -1,6 +1,25 @@
 /** 普通文本分隔线 */
 const plainTextDivider = '──────────────'
 
+const markdownMetaChars = /[`*_~\[\]()#|!&{}\-+.$=]/g
+
+/**
+ * 转义用户可控文本
+ * @param {*} value 待转义的文本
+ * @returns {string} 转义后的文本
+ */
+function escapeMarkdown(value) {
+  if (value === null || value === undefined) return ''
+  return String(value)
+    .replace(/\r\n|\r|\u2028|\u2029/g, '\n')
+    .replace(/\\/g, '\\\\')
+    .replace(markdownMetaChars, '\\$&')
+    .replace(/</g, '＜')
+    .replace(/>/g, '＞')
+    .replace(/@/g, '@\u200B')
+    .replace(/:\/\//g, ':\u200B//')
+}
+
 /**
  * 将 Markdown 文本转换为普通文本样式
  * @param {string} text Markdown 文本
@@ -24,7 +43,7 @@ function convertLine(rawLine) {
   let line = rawLine.trimEnd()
   line = line.replace(/<@[^>]*>/g, '')
   line = line.replace(/\[(.*?)\]\(mqqapi:\/\/[^)]*\)/g, '$1')
-  line = line.replace(/\$([^$]*\\textcolor[^$]*)\$/g, (_, content) =>
+  line = line.replace(/(?<!\\)\$([^$]*\\textcolor[^$]*)\$/g, (_, content) =>
     content.replace(/\\textcolor\{[^{}]*\}\{([^{}]*)\}/g, '$1')
   )
   const fence = line.match(/^\s*`{3,}\s*(.*?)\s*$/)
@@ -41,4 +60,4 @@ function convertLine(rawLine) {
   return '│' + line
 }
 
-export { toPlainText, plainTextDivider }
+export { toPlainText, plainTextDivider, escapeMarkdown }

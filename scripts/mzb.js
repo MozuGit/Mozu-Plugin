@@ -51,6 +51,20 @@ const FLAG_CRC32 = 1
 const FLAG_OBFUSCATED = 2
 const NONCE_OFFSET = 18
 const NONCE_SIZE = 6
+
+/**
+ * 把非空自定义 nonce 归一化为固定 6 字节
+ * @param {Buffer|number[]|string|null|undefined} nonce
+ * @returns {Buffer|null}
+ */
+function normalizeNonce(nonce) {
+  if (!nonce) return null
+  const source = Buffer.isBuffer(nonce) ? nonce : Buffer.from(nonce)
+  if (source.length === NONCE_SIZE) return Buffer.from(source)
+  const normalized = Buffer.alloc(NONCE_SIZE)
+  source.copy(normalized, 0, 0, Math.min(source.length, NONCE_SIZE))
+  return normalized
+}
 const MAX_UINT32 = 0xffffffff
 const MAX_VARUINT = Number.MAX_SAFE_INTEGER
 const OBFUSCATION_SEED = 'Mozu-Plugin/MZB/v1'
@@ -115,12 +129,12 @@ function fnv1a(bytes, seed = 0x811c9dc5) {
 }
 
 /**
- * XOR 密钥流：xorshift32 生成器，种子由 nonce 与固定常量混合
- * 仅用于混淆，不具备密码学安全性
+ * XOR 密钥流：xorshift32 生成器
  */
 class Obfuscator {
   constructor(nonce) {
-    const seed = fnv1a(Buffer.concat([Buffer.from(OBFUSCATION_SEED, 'utf8'), Buffer.from(nonce ?? [])]))
+    const salt = normalizeNonce(nonce) ?? Buffer.alloc(0)
+    const seed = fnv1a(Buffer.concat([Buffer.from(OBFUSCATION_SEED, 'utf8'), salt]))
     this.state = seed || 0x9e3779b9
     this.offset = 0
     this.stream = 0
@@ -247,7 +261,7 @@ function createHeader(createdAt = Date.now(), nonce = null) {
   let flags = FLAG_CRC32
   if (nonce) {
     flags |= FLAG_OBFUSCATED
-    Buffer.from(nonce).copy(header, NONCE_OFFSET, 0, NONCE_SIZE)
+    normalizeNonce(nonce).copy(header, NONCE_OFFSET, 0, NONCE_SIZE)
   }
   header.writeUInt16LE(flags, 8)
 
@@ -536,7 +550,7 @@ function readMzbFile(filePath) {
  * @param {{createdAt?: number, obfuscate?: boolean, nonce?: Buffer|number[]}} [options] 选项
  */
 function buildMzbBuffer(records, { createdAt = Date.now(), obfuscate = true, nonce = null } = {}) {
-  const salt = obfuscate ? (nonce ? Buffer.from(nonce) : randomBytes(NONCE_SIZE)) : null
+  const salt = obfuscate ? normalizeNonce(nonce) || randomBytes(NONCE_SIZE) : null
   const chunks = [createHeader(createdAt, salt)]
   const checksum = new Crc32()
   const obfuscator = salt ? new Obfuscator(salt) : null
@@ -570,9 +584,10 @@ class MzbFileWritable extends Writable {
   constructor(filePath, options = {}) {
     super({ objectMode: true })
     this.filePath = filePath
+    this.exclusive = options.exclusive === true
+    this.created = false
     this.createdAt = options.createdAt ?? Date.now()
-    this.nonce =
-      options.obfuscate === false ? null : options.nonce ? Buffer.from(options.nonce) : randomBytes(NONCE_SIZE)
+    this.nonce = options.obfuscate === false ? null : normalizeNonce(options.nonce) || randomBytes(NONCE_SIZE)
     this.obfuscator = this.nonce ? new Obfuscator(this.nonce) : null
     this.handle = null
     this.checksum = new Crc32()
@@ -586,7 +601,8 @@ class MzbFileWritable extends Writable {
   }
 
   async _open() {
-    this.handle = await open(this.filePath, 'w')
+    this.handle = await open(this.filePath, this.exclusive ? 'wx' : 'w')
+    this.created = true
     await writeFully(this.handle, createHeader(this.createdAt, this.nonce))
   }
 
@@ -598,7 +614,6 @@ class MzbFileWritable extends Writable {
 
   async _writeRecord(record) {
     const chunk = encodeRecord(record)
-    // CRC 按明文计算，再混淆后落盘
     this.checksum.update(chunk)
     if (this.obfuscator) this.obfuscator.update(chunk)
     await writeFully(this.handle, chunk)

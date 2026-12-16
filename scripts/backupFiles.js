@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { readdir, stat, unlink } from 'node:fs/promises'
+import { access, readdir, stat, unlink } from 'node:fs/promises'
 import path from 'node:path'
 
 import { MZB_EXT } from './mzb.js'
@@ -18,6 +18,7 @@ function sanitizeBackupName(name) {
   return path
     .basename(String(name ?? '').trim())
     .replace(INVALID_NAME_PATTERN, '-')
+    .replace(/^\.+/, '')
     .replace(/[. ]+$/, '')
 }
 
@@ -41,8 +42,48 @@ function backupStem(name) {
  */
 function safeBackupName(name, fallback = '') {
   const stem = backupStem(name)
-  if (!stem || stem === '.' || stem === '..') return fallback
+  if (!stem || stem === '.' || stem === '..') {
+    const fallbackStem = backupStem(fallback)
+    if (!fallbackStem || fallbackStem === '.' || fallbackStem === '..') return ''
+    return fallbackStem + MZB_EXT
+  }
   return stem + MZB_EXT
+}
+
+/**
+ * 判断文件是否已存在
+ * @param {string} filePath 文件路径
+ * @returns {Promise<boolean>} 是否存在
+ */
+async function backupFileExists(filePath) {
+  try {
+    await access(filePath, fs.constants.F_OK)
+    return true
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false
+    throw error
+  }
+}
+
+/**
+ * 生成备份目录内不冲突的 .mzb 文件名
+ * @param {string} dir 备份目录
+ * @param {unknown} name 用户输入的名称
+ * @param {string} [fallback] 名称为空/无效时的默认文件名
+ * @returns {Promise<string>} 最终文件名；无法生成时返回空字符串
+ */
+async function resolveUniqueBackupName(dir, name, fallback = '') {
+  const baseName = safeBackupName(name, '') || safeBackupName(fallback, '')
+  if (!baseName) return ''
+
+  const stem = baseName.endsWith(MZB_EXT) ? baseName.slice(0, -MZB_EXT.length) : baseName
+  let candidate = baseName
+  let suffix = 2
+  while (await backupFileExists(path.join(dir, candidate))) {
+    candidate = `${stem}-${suffix}${MZB_EXT}`
+    suffix += 1
+  }
+  return candidate
 }
 
 /**
@@ -53,14 +94,23 @@ function safeBackupName(name, fallback = '') {
 async function listBackupFiles(dir) {
   let entries
   try {
-    entries = await readdir(dir)
+    entries = await readdir(dir, { withFileTypes: true })
   } catch (error) {
     if (error?.code === 'ENOENT') return []
     throw error
   }
-  return entries
-    .filter((name) => BACKUP_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension)))
-    .sort((left, right) => left.localeCompare(right))
+  const files = []
+  for (const entry of entries) {
+    if (!entry.isFile()) continue
+    if (!BACKUP_EXTENSIONS.some((extension) => entry.name.toLowerCase().endsWith(extension))) continue
+    let mtime = 0
+    try {
+      mtime = (await stat(path.join(dir, entry.name))).mtimeMs
+    } catch {}
+    files.push({ name: entry.name, mtime })
+  }
+  files.sort((left, right) => left.mtime - right.mtime || left.name.localeCompare(right.name))
+  return files.map((file) => file.name)
 }
 
 /**
@@ -111,8 +161,8 @@ async function pruneBackupFiles(dir, keep) {
   entries.sort((left, right) => left.mtime - right.mtime || left.name.localeCompare(right.name))
 
   const removed = entries.slice(0, entries.length - limit)
-  await Promise.allSettled(removed.map((entry) => unlink(path.join(dir, entry.name))))
-  return removed.map((entry) => entry.name)
+  const results = await Promise.allSettled(removed.map((entry) => unlink(path.join(dir, entry.name))))
+  return removed.filter((_, index) => results[index].status === 'fulfilled').map((entry) => entry.name)
 }
 
 export {
@@ -123,6 +173,7 @@ export {
   listBackupFiles,
   pruneBackupFiles,
   resolveBackupFile,
+  resolveUniqueBackupName,
   safeBackupName,
   sanitizeBackupName
 }

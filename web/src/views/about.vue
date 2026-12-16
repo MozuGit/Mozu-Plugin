@@ -83,29 +83,44 @@
         <div class="info-item">
           <span class="info-label">插件链接</span>
           <span class="info-value link-group">
-            <a href="https://github.com/MozuGit/Mozu-Plugin" target="_blank" rel="noopener noreferrer"
-              class="link-badge github-badge">
+            <a
+              href="https://github.com/MozuGit/Mozu-Plugin"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link-badge github-badge"
+            >
               <svg class="badge-icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
-                  d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                  d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"
+                />
               </svg>
               <span class="badge-text">GitHub</span>
               <span class="badge-tag github-tag">开源</span>
             </a>
-            <a href="https://gitee.com/MozuGit/Mozu-Plugin" target="_blank" rel="noopener noreferrer"
-              class="link-badge gitee-badge">
+            <a
+              href="https://gitee.com/MozuGit/Mozu-Plugin"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link-badge gitee-badge"
+            >
               <svg class="badge-icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
-                  d="M11.984 0c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm6.09 5.333c.328.33.51.775.51 1.275 0 .492-.176.93-.498 1.255l-5.168 5.172 5.168 5.172c.322.325.498.763.498 1.255 0 .5-.182.945-.51 1.275-.33.33-.775.51-1.275.51-.5 0-.945-.18-1.275-.51l-5.172-5.168-5.172 5.168c-.33.33-.775.51-1.275.51s-.945-.18-1.275-.51c-.33-.33-.51-.775-.51-1.275 0-.492.18-.93.51-1.255l5.168-5.172-5.168-5.172c-.33-.325-.51-.763-.51-1.255 0-.5.18-.945.51-1.275.33-.33.775-.51 1.275-.51s.945.18 1.275.51l5.172 5.168 5.172-5.168c.33-.33.775-.51 1.275-.51s.945.18 1.275.51z" />
+                  d="M11.984 0c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm6.09 5.333c.328.33.51.775.51 1.275 0 .492-.176.93-.498 1.255l-5.168 5.172 5.168 5.172c.322.325.498.763.498 1.255 0 .5-.182.945-.51 1.275-.33.33-.775.51-1.275.51-.5 0-.945-.18-1.275-.51l-5.172-5.168-5.172 5.168c-.33.33-.775.51-1.275.51s-.945-.18-1.275-.51c-.33-.33-.51-.775-.51-1.275 0-.492.18-.93.51-1.255l5.168-5.172-5.168-5.172c-.33-.325-.51-.763-.51-1.255 0-.5.18-.945.51-1.275.33-.33.775-.51 1.275-.51s.945.18 1.275.51l5.172 5.168 5.172-5.168c.33-.33.775-.51 1.275-.51s.945.18 1.275.51z"
+                />
               </svg>
               <span class="badge-text">Gitee</span>
               <span class="badge-tag gitee-tag">镜像</span>
             </a>
-            <a href="https://gitcode.com/MozuGit/Mozu-Plugin" target="_blank" rel="noopener noreferrer"
-              class="link-badge gitcode-badge">
+            <a
+              href="https://gitcode.com/MozuGit/Mozu-Plugin"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link-badge gitcode-badge"
+            >
               <svg class="badge-icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
-                  d="M12 0L1 6v12l11 6 11-6V6L12 0zm0 2.18l8.5 4.64v10.36L12 21.82l-8.5-4.64V6.82L12 2.18zm0 3.64L7 8.5v7l5 2.73 5-2.73v-7l-5-2.95z" />
+                  d="M12 0L1 6v12l11 6 11-6V6L12 0zm0 2.18l8.5 4.64v10.36L12 21.82l-8.5-4.64V6.82L12 2.18zm0 3.64L7 8.5v7l5 2.73 5-2.73v-7l-5-2.95z"
+                />
               </svg>
               <span class="badge-text">GitCode</span>
               <span class="badge-tag gitcode-tag">镜像</span>
@@ -116,29 +131,44 @@
         <div class="info-item">
           <span class="info-label">联系方式</span>
           <span class="info-value link-group">
-            <a href="https://qm.qq.com/q/5fKlztbHHG" target="_blank" rel="noopener noreferrer"
-              class="link-badge qq-badge">
+            <a
+              href="https://qm.qq.com/q/5fKlztbHHG"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link-badge qq-badge"
+            >
               <svg class="badge-icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
-                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z" />
+                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"
+                />
               </svg>
               <span class="badge-text">QQ</span>
               <span class="badge-tag qq-tag">魔族陌</span>
             </a>
-            <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=13%2FWEfX0G3PO77HgYt3w8yg8K%2BCSE3fYXzuA%2FOH0Vnzv5HDrENZctaRM1qkC07eD&busi_data=eyJncm91cENvZGUiOiI5NzY3MTkwMTciLCJ0b2tlbiI6Inl0NHY2b01BRTlMeHR4MXBYbWJqYWxpbmU5Wk9kT3VqZE1nM0dNYVZET1pBcjVPTVZ5WDVLMnVCaFpHNTFWVUgiLCJ1aW4iOiIzMzQzNzEyNTg5In0%3D&data=uDBsYAg-ZA2RbnkK_3yJFYKmiPRZg-XmEhn6iJ1tWmOfRPEeEIiA6N1o1e5p9-dqSJDSxCk44qnx92h62ZlrmQ&svctype=4&tempid=h5_group_info"
-              target="_blank" rel="noopener noreferrer" class="link-badge qqgroup-badge">
+            <a
+              href="https://qun.qq.com/universal-share/share?ac=1&authKey=13%2FWEfX0G3PO77HgYt3w8yg8K%2BCSE3fYXzuA%2FOH0Vnzv5HDrENZctaRM1qkC07eD&busi_data=eyJncm91cENvZGUiOiI5NzY3MTkwMTciLCJ0b2tlbiI6Inl0NHY2b01BRTlMeHR4MXBYbWJqYWxpbmU5Wk9kT3VqZE1nM0dNYVZET1pBcjVPTVZ5WDVLMnVCaFpHNTFWVUgiLCJ1aW4iOiIzMzQzNzEyNTg5In0%3D&data=uDBsYAg-ZA2RbnkK_3yJFYKmiPRZg-XmEhn6iJ1tWmOfRPEeEIiA6N1o1e5p9-dqSJDSxCk44qnx92h62ZlrmQ&svctype=4&tempid=h5_group_info"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link-badge qqgroup-badge"
+            >
               <svg class="badge-icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
-                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z" />
+                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"
+                />
               </svg>
               <span class="badge-text">QQ群</span>
               <span class="badge-tag qqgroup-tag">陌陌の小窝</span>
             </a>
-            <a href="https://www.ifdian.net/a/Mozumo" target="_blank" rel="noopener noreferrer"
-              class="link-badge ifdian-badge">
+            <a
+              href="https://www.ifdian.net/a/Mozumo"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link-badge ifdian-badge"
+            >
               <svg class="badge-icon" viewBox="0 0 24 24" fill="currentColor">
                 <path
-                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z" />
+                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"
+                />
               </svg>
               <span class="badge-text">爱发电</span>
               <span class="badge-tag ifdian-tag">支持</span>
@@ -649,7 +679,6 @@ html[data-mode='dark'] .update-icon {
 }
 
 @keyframes pulse {
-
   0%,
   100% {
     opacity: 1;
@@ -676,10 +705,12 @@ html[data-mode='dark'] .update-icon {
 }
 
 html[data-mode='dark'] .skeleton-block {
-  background: linear-gradient(90deg,
-      rgba(255, 255, 255, 0.06) 25%,
-      rgba(255, 255, 255, 0.12) 50%,
-      rgba(255, 255, 255, 0.06) 75%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 25%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.06) 75%
+  );
   background-size: 200% 100%;
 }
 
