@@ -35,7 +35,7 @@ export class MozuChosenOne extends plugin {
     let random = arrMember[Math.round(Math.random() * (arrMember.length - 1))]
     let who = stripId(random?.user_id ?? random?.raw_user_id ?? random?.member_openid ?? random?.user_openid ?? '')
     let name = random?.nickname ?? random?.card ?? who ?? '未知'
-    if (Config.example.chosenOne.self_add_rate && Math.round(Math.random() * 100) > 70 && !ev.isMaster) {
+    if (Math.round(Math.random() * 100) <= Config.example.chosenOne.self_add_rate && !ev.isMaster) {
       who = stripId(ev.user_id ?? ev.sender?.user_id)
       name = ev.raw?.author?.username || ev.sender?.nickname || ev.sender?.card || who || '未知'
     }

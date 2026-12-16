@@ -108,8 +108,16 @@ export default [
   {
     field: 'example.chosenOne.self_add_rate',
     label: '发起人概率',
-    helpMessage: '发起人增加被选中的概率',
-    component: 'Switch'
+    bottomHelpMessage: '发起人增加被选中概率（单位：%）',
+    component: 'InputNumber',
+    componentProps: {
+      placeholder: '请输入概率',
+      min: 0,
+      max: 100,
+      style: {
+        width: '162px'
+      }
+    }
   },
   {
     component: 'Divider',
