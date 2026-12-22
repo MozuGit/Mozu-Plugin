@@ -1,0 +1,59 @@
+name: 代码格式检查
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: format-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  format-check:
+    name: Prettier
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.7.0
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # 仓库不提交 pnpm 锁文件，固定 Prettier 版本，避免安装整套项目依赖
+      - name: 检查代码格式
+        run: pnpm dlx prettier@3.9.10 --check .
+
+  build:
+    name: CD - 构建
+    needs: format-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.7.0
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 安装依赖
+        run: pnpm install --no-frozen-lockfile --ignore-scripts
+
+      - name: 构建
+        run: pnpm build
