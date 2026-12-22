@@ -16,7 +16,7 @@ const itemPatterns = [
 ]
 
 const interactionPatterns = [
-  /((随机)?切磋|查询修仙者|(查看|猎杀)妖兽|(查看|探索)秘境(十次|百次)?|(丹药|功法)背包|(一键)?(学习|出售)功法|(取消)?替换灵根|加入宗门|切换ID|(全部)?(同意|拒绝)宗门成员)\s*\d*/,
+  /((随机)?切磋|查询修仙者|(查看|猎杀)妖兽|(查看|探索)秘境(十次|百次)?|(丹药|功法)背包|(一键)?(学习|出售)功法|(取消)?替换灵根|加入宗门|切换ID|(确认)?换绑ID(?:\s+\d+)?|(全部)?(同意|拒绝)宗门成员)\s*\d*/,
   /(修为|灵石|战力|闭关|切磋|签到)榜/
 ]
 
@@ -42,7 +42,7 @@ const patterns = [
 const RegExp = {
   get xiuxian() {
     const sources = patterns.map((regex) => regex.source)
-    const rule = `${prefix}(?:<@.*?>)*(${sources.join('|')})(?:<@.*?>)*$`
+    const rule = `${prefix}(?:<@.*?>\\s*)*(${sources.join('|')})(?:\\s*<@.*?>)*\\s*$`
     return rule
   }
 }

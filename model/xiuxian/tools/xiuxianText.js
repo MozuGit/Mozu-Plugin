@@ -3006,6 +3006,121 @@ const prefixHandlers = [
           break
       }
     }
+  },
+  {
+    prefix: /^#?(确认)?换绑ID/,
+    handler: async (id, user_id, Text, msg, at, isMaster) => {
+      let newOpenid = ''
+      if (Array.isArray(at)) {
+        if (at.length === 1 && (typeof at[0] === 'string' || typeof at[0] === 'number')) {
+          newOpenid = String(at[0]).trim()
+        }
+      } else if (typeof at === 'string' || typeof at === 'number') {
+        newOpenid = String(at).trim()
+      }
+
+      const confirmed = /^确认换绑ID/.test(msg)
+      const ids = (msg.match(/\d+/g) || []).map((item) => parseInt(item, 10))
+      const rebind_id = ids.length > 0 ? ids[0] : id
+      const pair_target_id = !newOpenid && ids.length === 2 ? ids[1] : null
+      let value
+      if (ids.length > 2 || (ids.length === 2 && newOpenid)) {
+        value = { event: 'invalid_args' }
+      } else if (pair_target_id) {
+        value = await xiuxian.swapBindings(rebind_id, pair_target_id, isMaster, confirmed)
+      } else {
+        value = await xiuxian.rebindId(rebind_id, newOpenid, isMaster, confirmed)
+      }
+
+      switch (value.event) {
+        case 'need_confirm': {
+          const data = value.data
+          Text.push(
+            [
+              '<@' + user_id + '>',
+              '***',
+              '**请确认换绑ID**',
+              '>要换绑的修仙ID：' + data.id,
+              '>原绑定玩家：' + data.oldOpenid,
+              '>新绑定玩家：' + data.newOpenid,
+              ...(data.existingId
+                ? ['>该 玩家 已有修仙ID：' + data.existingId + '，确认后将交换两个 玩家 的绑定']
+                : ['>原绑定玩家 下次使用时会自动生成新修仙ID']),
+              '>修仙ID 下的数据保持不变',
+              '***',
+              '>确认请输入：' +
+                (pair_target_id
+                  ? '确认换绑ID ' + rebind_id + ' ' + pair_target_id
+                  : '确认换绑ID ' + data.id + ' @新玩家'),
+              '***'
+            ].join('\n')
+          )
+          break
+        }
+        case 'rebind_success': {
+          const data = value.data
+          Text.push(
+            [
+              '<@' + user_id + '>',
+              '***',
+              '**换绑ID成功**',
+              '>修仙ID：' + data.id,
+              '>原绑定玩家：' + data.oldOpenid,
+              '>新绑定玩家：' + data.newOpenid,
+              data.existingId
+                ? '>原绑定玩家 已换到修仙ID：' + data.existingId
+                : '>原绑定玩家 下次使用时会自动生成新修仙ID',
+              '>修仙ID 下的数据保持不变',
+              '***'
+            ].join('\n')
+          )
+          break
+        }
+        case 'not_id':
+          Text.push(['<@' + user_id + '>', '***', '**未找到该修仙ID**', '>请确认修仙ID是否正确', '***'].join('\n'))
+          break
+        case 'not_bound':
+          Text.push(
+            ['<@' + user_id + '>', '***', '**该修仙ID没有绑定记录**', '>数据映射异常，请先检查', '***'].join('\n')
+          )
+          break
+        case 'same_owner':
+          Text.push(['<@' + user_id + '>', '***', '**该修仙ID已经绑定在这个 QQ 上**', '>无需换绑', '***'].join('\n'))
+          break
+        case 'mapping_error':
+          Text.push(
+            ['<@' + user_id + '>', '***', '**QQ 与修仙ID 的映射不一致**', '>已取消换绑，请先检查数据', '***'].join('\n')
+          )
+          break
+        case 'invalid_id':
+          Text.push(['<@' + user_id + '>', '***', '**修仙ID格式错误**', '>请输入正确的修仙ID', '***'].join('\n'))
+          break
+        case 'invalid_openid':
+          Text.push(
+            ['<@' + user_id + '>', '***', '**请 @ 要换绑到的新玩家**', '>用法：换绑ID <修仙ID> @新玩家', '***'].join(
+              '\n'
+            )
+          )
+          break
+        case 'invalid_args':
+          Text.push(
+            [
+              '<@' + user_id + '>',
+              '***',
+              '**参数格式错误**',
+              '>用法：换绑ID <修仙ID> @新玩家',
+              '>或：换绑ID <修仙ID> <另一个修仙ID>（互换两个修仙ID的绑定）',
+              '***'
+            ].join('\n')
+          )
+          break
+        case 'no_permissions':
+          Text.push(['<@' + user_id + '>', '***', '**权限不足**', '>请确认你是否有足够的权限', '***'].join('\n'))
+          break
+        default:
+          Text.push(['<@' + user_id + '>', '***', '**换绑ID失败**', '>请稍后重试', '***'].join('\n'))
+      }
+    }
   }
 ]
 

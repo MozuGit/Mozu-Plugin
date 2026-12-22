@@ -27,6 +27,56 @@ return { tonumber(id), created }
 `
 })
 
+Redis.defineCommand('xiuxianRebindId', {
+  numberOfKeys: 3,
+  lua: `
+local forward = KEYS[1]
+local reverse = KEYS[2]
+local infoPrefix = KEYS[3]
+local id = ARGV[1]
+local newOpenid = ARGV[2]
+local execute = ARGV[3] == '1'
+
+if redis.call('EXISTS', infoPrefix .. id) == 0 then
+  return { 'not_id' }
+end
+local oldOpenid = redis.call('HGET', reverse, id)
+if not oldOpenid then
+  return { 'not_bound' }
+end
+if oldOpenid == newOpenid then
+  return { 'same_owner' }
+end
+local existingId = redis.call('HGET', forward, newOpenid)
+if existingId == id then
+  return { 'mapping_error' }
+end
+if redis.call('HGET', forward, oldOpenid) ~= id then
+  return { 'mapping_error' }
+end
+if existingId then
+  if redis.call('HGET', reverse, existingId) ~= newOpenid then
+    return { 'mapping_error' }
+  end
+  if redis.call('EXISTS', infoPrefix .. existingId) == 0 then
+    return { 'mapping_error' }
+  end
+end
+if not execute then
+  return { 'need_confirm', oldOpenid, existingId or '' }
+end
+if existingId then
+  redis.call('HSET', forward, oldOpenid, existingId)
+  redis.call('HSET', reverse, existingId, oldOpenid)
+else
+  redis.call('HDEL', forward, oldOpenid)
+end
+redis.call('HSET', forward, newOpenid, id)
+redis.call('HSET', reverse, id, newOpenid)
+return { 'ok', oldOpenid, existingId or '' }
+`
+})
+
 //玩家信息KEY
 const PLAYER_INFO_KEY = 'Mozu:xiuxian:playerInfo'
 //玩家背包KEY
@@ -3495,6 +3545,109 @@ export default {
         event: 'not_switch_id'
       }
     }
+  },
+
+  /**
+   * 换绑修仙ID
+   * @param {number} id - 要换绑的修仙ID
+   * @param {string} newOpenid - 新 玩家 的 openid
+   * @param {boolean} isMaster - 是否为主人
+   * @param {boolean} confirmed - 是否已确认
+   * @returns 换绑结果
+   */
+  async rebindId(id, newOpenid, isMaster, confirmed = false) {
+    if (!isMaster) {
+      return {
+        event: 'no_permissions'
+      }
+    }
+    const targetId = Number(id)
+    if (!Number.isSafeInteger(targetId) || targetId <= 0) {
+      return {
+        event: 'invalid_id'
+      }
+    }
+    const openid = String(newOpenid ?? '').trim()
+    if (!openid || /\s/.test(openid)) {
+      return {
+        event: 'invalid_openid'
+      }
+    }
+
+    const result = await Redis.xiuxianRebindId(
+      'Mozu:xiuxian:openid:forward',
+      'Mozu:xiuxian:openid:reverse',
+      `${PLAYER_INFO_KEY}:`,
+      String(targetId),
+      openid,
+      confirmed ? '1' : '0'
+    )
+    const [code, oldOpenid, existingId] = Array.isArray(result) ? result : []
+    if (code === 'ok') {
+      return {
+        event: 'rebind_success',
+        data: {
+          id: targetId,
+          oldOpenid,
+          newOpenid: openid,
+          existingId: existingId ? Number(existingId) : null
+        }
+      }
+    }
+    if (code === 'need_confirm') {
+      return {
+        event: 'need_confirm',
+        data: {
+          id: targetId,
+          oldOpenid,
+          newOpenid: openid,
+          existingId: existingId ? Number(existingId) : null
+        }
+      }
+    }
+    if (['not_id', 'not_bound', 'same_owner', 'mapping_error'].includes(code)) {
+      return {
+        event: code
+      }
+    }
+    return {
+      event: 'rebind_failed'
+    }
+  },
+
+  /**
+   * 互换两个修仙ID的 QQ 绑定（修仙ID 下的数据保持不变）
+   * @param {number} id - 第一个修仙ID
+   * @param {number} targetId - 第二个修仙ID
+   * @param {boolean} isMaster - 是否为主人
+   * @param {boolean} confirmed - 是否已确认
+   * @returns 换绑结果
+   */
+  async swapBindings(id, targetId, isMaster, confirmed = false) {
+    if (!isMaster) {
+      return {
+        event: 'no_permissions'
+      }
+    }
+    const sourceId = Number(id)
+    const otherId = Number(targetId)
+    if (!Number.isSafeInteger(sourceId) || sourceId <= 0 || !Number.isSafeInteger(otherId) || otherId <= 0) {
+      return {
+        event: 'invalid_id'
+      }
+    }
+    if (sourceId === otherId) {
+      return {
+        event: 'same_owner'
+      }
+    }
+    const otherOpenid = await Redis.hget('Mozu:xiuxian:openid:reverse', String(otherId))
+    if (!otherOpenid) {
+      return {
+        event: (await Redis.exists(`${PLAYER_INFO_KEY}:${otherId}`)) ? 'not_bound' : 'not_id'
+      }
+    }
+    return await this.rebindId(sourceId, otherOpenid, isMaster, confirmed)
   }
 }
 
