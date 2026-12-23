@@ -3,8 +3,7 @@ import path from 'node:path'
 
 import Redis from '#Redis'
 
-import { parseJsonRecords } from './backupJson.js'
-import { MzbError, MzbFileWritable, decodeRecords, isMzbBuffer, isSupportedType, openMzbBuffer } from './mzb.js'
+import { MzbError, MzbFileWritable, decodeRecords, isSupportedType, openMzbBuffer } from './mzb.js'
 
 const MOZU_PREFIX = 'Mozu:'
 const BATCH_SIZE = 100
@@ -170,7 +169,7 @@ async function restoreKeys(backupFile, options = {}) {
 
   try {
     const buffer = fs.readFileSync(backupFile)
-    const records = isMzbBuffer(buffer) ? decodeMzbBackup(buffer, pattern) : decodeJsonBackup(buffer, pattern)
+    const records = decodeMzbBackup(buffer, pattern)
     if (records === null) return null
     if (records.length === 0) throw new Error('备份文件中没有任何记录，已取消还原')
 
@@ -227,17 +226,6 @@ function decodeMzbBackup(buffer, pattern) {
     )
   }
 
-  return validateBackupRecords(records, pattern)
-}
-
-/**
- * 解析旧版 JSON 备份并校验 key；key 非法返回 null
- * @param {Buffer} buffer 备份文件内容
- * @param {string} pattern 允许的 key 模式
- * @returns {object[]|null} 记录数组；存在非法 key 时返回 null
- */
-function decodeJsonBackup(buffer, pattern) {
-  const records = parseJsonRecords(buffer)
   return validateBackupRecords(records, pattern)
 }
 

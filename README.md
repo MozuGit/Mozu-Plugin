@@ -102,8 +102,8 @@ pnpm install
 - **升级后面版提示「密码错误」？** 登录协议已改为服务端 scrypt 校验，请强制刷新一次旧登录页；若在 `login.yaml` 手写了 64 位纯十六进制明文密码，请改为 `plain:<密码>` 或通过「忘记密码」/锅巴重设
 - **升级后修仙 / 面版数据不见了？** 旧版本 `config/config/config/Redis.yaml` 的 `database` 选项实际未生效（一直连 DB0）。本版已修复；如果你此前配置的是非 0 数据库，升级后会真正切到该库。请先把 `database` 改回 `0`，或把原 DB0 的数据迁移/复制到目标库后再启动
 - **更新后报错？** 进入插件目录重新执行 `pnpm install`
-- **修仙数据备份？** `#修仙备份`（主人，QQBot）或面版「备份」 文件在 `backup/xiuxian/` 新备份为 `.mzb` 二进制格式 旧版 `.json` 备份仍可直接还原；还原用 `#修仙备份还原`（“还原”紧接命令，无空格）或面版「还原」；还原前会自动生成 `pre-restore-*.mzb` 安全快照，空备份/含非法 key 的备份会被拒绝，同名备份自动追加 `-2` 等后缀
-- **备份文件怎么查看 / 转换？** `pnpm backup:tool inspect|dump|pack|convert`，例如 `pnpm backup:tool inspect backup/xiuxian/2026-01-01_00-00.mzb`、`pnpm backup:tool convert backup/xiuxian`
+- **修仙数据备份？** `#修仙备份`（主人，QQBot）或面版「备份」 文件在 `backup/xiuxian/` 新备份为 `.mzb` 二进制格式（旧版 `.json` 备份已不再支持，存量 `.json` 文件不会出现在备份列表中，可手动删除）；还原用 `#修仙备份还原`（“还原”紧接命令，无空格）或面版「还原」；还原前会自动生成 `pre-restore-*.mzb` 安全快照，空备份/含非法 key 的备份会被拒绝，同名备份自动追加 `-2` 等后缀
+- **备份文件怎么查看？** `pnpm backup:tool inspect|dump|verify`，例如 `pnpm backup:tool inspect backup/xiuxian/2026-01-01_00-00.mzb`；`dump` 导出的 JSON 仅供查看，不能直接还原
 
 更多内容（配置字段、开发、排错）见 [文档站](https://mozumiao.com/guide/)。
 

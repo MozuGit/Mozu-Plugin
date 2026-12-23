@@ -4,9 +4,7 @@ import path from 'node:path'
 
 import { MZB_EXT } from './mzb.js'
 
-const LEGACY_JSON_EXT = '.json'
-
-const BACKUP_EXTENSIONS = [MZB_EXT, LEGACY_JSON_EXT]
+const BACKUP_EXTENSIONS = [MZB_EXT]
 const INVALID_NAME_PATTERN = /[:*?"<>|\\/\u0000-\u001f]/g
 
 /**
@@ -167,7 +165,6 @@ async function pruneBackupFiles(dir, keep) {
 
 export {
   BACKUP_EXTENSIONS,
-  LEGACY_JSON_EXT,
   MZB_EXT,
   backupStem,
   listBackupFiles,
