@@ -86,7 +86,7 @@ export default class QQBotApi {
     } catch (err) {
       logger.error('[魔族陌][Interface] ' + err)
     }
-    return result
+    return unwrapResponse(result)
   }
 
   /**
@@ -101,7 +101,7 @@ export default class QQBotApi {
     } catch (err) {
       logger.error('[魔族陌][Interface] ' + err)
     }
-    return unwrapResponse(response)
+    return result
   }
 
   /**
