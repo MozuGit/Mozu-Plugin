@@ -1,5 +1,7 @@
 import Redis from '#Redis'
 import Config from '#Config'
+
+import { mqqapi } from '../../lib/protocol.js'
 import { stripSelfPrefix } from '../../model/QQBot/interface.js'
 
 /**
@@ -112,7 +114,16 @@ export class MozuFayan extends plugin {
         ].join('\n')
       )
       for (let i = 0; i < list.length; i += 2) {
-        msg.push(['**No.' + (i / 2 + 1) + '  ' + names[i / 2] + '**', '>发言次数：' + list[i + 1] + '次'].join('\n'))
+        msg.push(
+          [
+            '**No.' +
+              (i / 2 + 1) +
+              '  ' +
+              (await mqqapi.command(names[i / 2], userIds[i / 2].replace(this.e.self_id + ':', ''))) +
+              '**',
+            '>发言次数：' + list[i + 1] + '次'
+          ].join('\n')
+        )
       }
       msg.push('***')
       if (rank) {
