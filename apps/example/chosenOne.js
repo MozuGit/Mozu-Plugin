@@ -55,7 +55,7 @@ export class MozuChosenOne extends plugin {
         '**天选之人**',
         '>幸运儿：**' + name + '**',
         '禁言时间：' + time + ' 秒',
-        '我也要玩喵~ ' + mqqapi.command('天选之人', '天选之人', true)
+        '我也要玩喵~ ' + (await mqqapi.command('天选之人', '天选之人', true))
       ].join('\n')
     )
     return true
