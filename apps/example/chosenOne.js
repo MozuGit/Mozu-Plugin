@@ -1,5 +1,7 @@
 import Redis from '#Redis'
 import Config from '#Config'
+
+import { mqqapi } from '../../lib/protocol.js'
 import QQBotApi, { stripSelfPrefix } from '../../model/QQBot/interface.js'
 
 export class MozuChosenOne extends plugin {
@@ -47,7 +49,14 @@ export class MozuChosenOne extends plugin {
     await Redis.set(`Mozu:chosenOne:mute:${group_id}`, who, 'EX', time)
     const displayUser = stripId(ev.user_id ?? ev.sender?.user_id)
     await ev.reply(
-      `<@${displayUser}>\n***\n**天选之人**\n>幸运儿：**${name}**\n禁言时间：${time} 秒\n我也要玩喵~ **[](mqqapi://aio/inlinecmd?command=天选之人&ender=false)[天选之人](mqqapi://aio/inlinecmd?command=天选之人&ender=false1)**`
+      [
+        '<@' + displayUser + '>',
+        '***',
+        '**天选之人**',
+        '>幸运儿：**' + name + '**',
+        '禁言时间：' + time + ' 秒',
+        '我也要玩喵~ ' + mqqapi.command('天选之人', '天选之人', true)
+      ].join('\n')
     )
     return true
   }
