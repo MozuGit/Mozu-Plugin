@@ -57,6 +57,21 @@ const routes = [
     ]
   },
   {
+    path: '/fayan',
+    component: () => import('../views/fayan.vue'),
+    children: [
+      {
+        path: '',
+        redirect: '/fayan/backup'
+      },
+      {
+        path: 'backup',
+        name: 'fayanBackup',
+        component: () => import('../views/fayan/backup.vue')
+      }
+    ]
+  },
+  {
     path: '/settings',
     component: () => import('../views/settings.vue'),
     children: [

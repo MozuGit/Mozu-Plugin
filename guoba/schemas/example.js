@@ -43,6 +43,30 @@ export default [
     }
   },
   {
+    field: 'example.fayan.cronBackup',
+    label: '发言榜定时备份cron',
+    helpMessage: '修改后需要重启才能生效',
+    bottomHelpMessage: '发言榜定时备份',
+    component: 'EasyCron',
+    componentProps: {
+      placeholder: '*表示任意，?表示不指定（月日和星期互斥）'
+    }
+  },
+  {
+    field: 'example.fayan.maxBackupFile',
+    label: '发言榜备份文件上限',
+    bottomHelpMessage: '发言榜备份文件自动删除多余的文件',
+    component: 'InputNumber',
+    componentProps: {
+      placeholder: '0表示无上限',
+      min: 0,
+      step: 1,
+      style: {
+        width: '150px'
+      }
+    }
+  },
+  {
     component: 'Divider',
     label: '伪造聊天',
     componentProps: {

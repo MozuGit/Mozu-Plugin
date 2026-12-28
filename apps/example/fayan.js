@@ -1,8 +1,23 @@
+import path from 'node:path'
+
 import Redis from '#Redis'
 import Config from '#Config'
 
 import { mqqapi } from '../../lib/protocol.js'
 import { stripSelfPrefix } from '../../model/QQBot/interface.js'
+import {
+  backupRelativePath,
+  createBackup,
+  formatBackupTime,
+  getBackupFiles,
+  getBackupDir,
+  getMaxBackupFile,
+  resolveBackupFile,
+  restoreBackup
+} from '../../model/backup/index.js'
+
+const BACKUP_TARGET = 'fayan'
+const COMMAND_REG = /^#?(?:魔族陌)?发言(?:榜)?备份(还原)?(.*)$/
 
 /**
  * 去掉展示/发送用 ID 的机器人自身前缀
@@ -26,7 +41,7 @@ export class MozuFayan extends plugin {
       priority: 1145,
       rule: [
         {
-          reg: '^#?发言榜(日榜|月榜|周榜)?\s*(\d*)',
+          reg: '^#?发言榜(?!备份)(日榜|月榜|周榜)?\s*(\d*)',
           fnc: 'fayan'
         },
         {
@@ -36,6 +51,17 @@ export class MozuFayan extends plugin {
         {
           reg: '^#?清除发言(记录|榜)?',
           fnc: 'clearAt'
+        },
+        {
+          reg: '^#?(?:魔族陌)?发言(?:榜)?备份(?:还原)?(.*)$',
+          fnc: 'fayanBackup'
+        }
+      ],
+      task: [
+        {
+          cron: Config.example.fayan.cronBackup || '0 0 * * * *',
+          name: '发言榜定时备份',
+          fnc: () => this.cronBackup()
         }
       ]
     })
@@ -43,7 +69,7 @@ export class MozuFayan extends plugin {
 
   async fayan(e) {
     if (!Config.example.fayan.enable || !this.e.group) return false
-    const match = this.e.msg.match(/^#?发言榜(日榜|月榜|周榜)?\s*(\d*)/)
+    const match = this.e.msg.match(/^#?发言榜(?!备份)(日榜|月榜|周榜)?\s*(\d*)/)
     const type = match?.[1] || '日榜'
     const num = match?.[2] || 0
     let date
@@ -237,6 +263,142 @@ export class MozuFayan extends plugin {
     } else {
       await this.e.reply('已清除 ' + segment.at(displayId(this.e, AtQQ)) + ' 的发言记录')
     }
+  }
+
+  async fayanBackup(e) {
+    if (!Config.example.fayan.enable || !this.e.isMaster) return false
+    const match = this.e.msg.match(COMMAND_REG)
+    const isRestore = match?.[1] === '还原'
+    const raw = match?.[2]?.trim()
+
+    if (isRestore) {
+      const backupDir = getBackupDir(BACKUP_TARGET)
+      const target = raw ? resolveBackupFile(backupDir, raw) : null
+      if (target) {
+        await this.handleRestore(target)
+        return true
+      }
+
+      try {
+        const maxBackupFile = getMaxBackupFile(Config.example.fayan.maxBackupFile)
+        const { visible: visibleFiles } = await getBackupFiles(BACKUP_TARGET, maxBackupFile)
+        const isQQBot = ['QQBot'].includes(this.e?.bot?.adapter?.name)
+        const backupItems = await Promise.all(
+          visibleFiles.map(async (item) => {
+            if (!isQQBot) return item
+            return item + '\n' + (await mqqapi.command('[点击还原]', '发言备份还原' + item, true))
+          })
+        )
+        await this.sendBackupReply([
+          ...(raw ? ['**文件不存在**', '>请确认文件是否存在', '***'] : []),
+          '**还原备份文件**',
+          visibleFiles.length > 0 ? '>**' + backupItems.join('**\n>**') + '**' : '>暂无备份文件'
+        ])
+      } catch (error) {
+        logger.error(error)
+        await this.sendBackupReply(['**发言榜备份还原失败**', '>获取备份列表失败：' + (error?.message || '未知错误')])
+      }
+      return true
+    }
+
+    await this.handleBackup(raw)
+    return true
+  }
+
+  async handleBackup(raw) {
+    try {
+      const maxBackupFile = getMaxBackupFile(Config.example.fayan.maxBackupFile)
+      const result = await createBackup(BACKUP_TARGET, {
+        name: raw,
+        fallbackName: formatBackupTime(Date.now()) + '.mzb',
+        maxBackupFile
+      })
+
+      await this.sendBackupReply([
+        '**发言榜备份成功**',
+        '>备份' + result.count + '个键到：',
+        backupRelativePath(BACKUP_TARGET, result.fileName)
+      ])
+    } catch (error) {
+      logger.error(error)
+      if (error?.code === 'BACKUP_WRITE_FAILED') {
+        await this.sendBackupReply(['**发言榜备份失败**', '>备份失败，请查看后台日志'])
+        return
+      }
+      await this.sendBackupReply([
+        '**发言榜备份失败**',
+        '>备份失败：' + (error?.message || '未知错误'),
+        '>请查看后台日志'
+      ])
+    }
+  }
+
+  async handleRestore(target) {
+    const relativeTarget = backupRelativePath(BACKUP_TARGET, target.name)
+
+    try {
+      const result = await restoreBackup(BACKUP_TARGET, { file: target })
+      await this.sendBackupReply([
+        '**发言榜备份还原成功**',
+        '>还原' + result.restored + '个键',
+        '来自文件' + relativeTarget,
+        '还原前安全快照：' + backupRelativePath(BACKUP_TARGET, result.safetyFileName)
+      ])
+    } catch (error) {
+      logger.error(error)
+      const snapshotName = error?.safetyBackupFile ? path.basename(error.safetyBackupFile) : ''
+      await this.sendBackupReply([
+        '**发言榜备份还原失败**',
+        '>还原失败：' + (error?.message || '未知错误'),
+        '来自文件' + relativeTarget,
+        ...(snapshotName ? ['还原前安全快照：' + backupRelativePath(BACKUP_TARGET, snapshotName)] : [])
+      ])
+    }
+  }
+
+  async cronBackup() {
+    if (!Config.example.fayan.enable) return false
+    try {
+      const maxBackupFile = getMaxBackupFile(Config.example.fayan.maxBackupFile)
+      const result = await createBackup(BACKUP_TARGET, {
+        fallbackName: formatBackupTime(Date.now()) + '.mzb',
+        maxBackupFile
+      })
+
+      logger.info('[魔族陌发言榜] 定时备份成功')
+      logger.info('[魔族陌发言榜] 备份' + result.count + '个键到' + backupRelativePath(BACKUP_TARGET, result.fileName))
+    } catch (error) {
+      logger.error(`[魔族陌发言榜] 定时备份失败：${error?.message || error}`)
+    }
+    return false
+  }
+
+  async sendBackupReply(lines) {
+    const markdown = ['QQBot'].includes(this.e?.bot?.adapter?.name) && Config.example.fayan.sendMarkdown
+    if (!markdown) {
+      const text = lines
+        .filter((line) => line !== '***')
+        .map((line) =>
+          line
+            .replace(/\*\*/g, '')
+            .split('\n')
+            .map((part) => part.replace(/^>\s?/, ''))
+            .join('\n')
+        )
+        .join('\n')
+      return await this.e.reply(text)
+    }
+
+    const selfId = String(this.e?.self_id ?? this.e?.bot?.uin ?? '')
+    const sep = typeof this.e?.bot?.adapter?.sep === 'string' ? this.e.bot.adapter.sep : ''
+    const userId = stripSelfPrefix(this.e?.user_id, selfId, sep)
+    const mention = userId ? '<@' + userId + '>' : ''
+    const message = [...(mention ? [mention] : []), '***', ...lines, '***'].join('\n')
+    const Button = segment.button([
+      { text: '发言备份', input: '发言备份' },
+      { text: '备份还原', input: '发言备份还原' }
+    ])
+    return await this.e.reply([segment.markdown(message), Button])
   }
 }
 

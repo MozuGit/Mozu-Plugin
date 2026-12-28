@@ -34,6 +34,10 @@
               <AppstoreOutlined />
               <span>魔族陌修仙</span>
             </a-menu-item>
+            <a-menu-item key="fayan">
+              <BarChartOutlined />
+              <span>发言统计</span>
+            </a-menu-item>
             <a-menu-item key="settings">
               <SettingOutlined />
               <span>设置</span>
@@ -73,7 +77,13 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { theme as antTheme } from 'ant-design-vue'
-import { AppstoreOutlined, SettingOutlined, MenuOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
+import {
+  AppstoreOutlined,
+  BarChartOutlined,
+  SettingOutlined,
+  MenuOutlined,
+  InfoCircleOutlined
+} from '@ant-design/icons-vue'
 import { useAppearance } from './composables/useAppearance'
 import { useMobile } from './composables/useMobile'
 
@@ -134,6 +144,7 @@ const validRouteNames = [
   'xiuxianPlayer',
   'xiuxianSect',
   'xiuxianBackup',
+  'fayanBackup',
   'settingsAppearance',
   'settingsSecurity',
   'about'
@@ -167,6 +178,10 @@ watch(
       ) {
         menuKey = 'xiuxian'
         subPageTitle = '魔族陌修仙'
+      }
+      if (name === 'fayanBackup') {
+        menuKey = 'fayan'
+        subPageTitle = '发言统计'
       }
       if (name === 'settingsAppearance' || name === 'settingsSecurity') {
         menuKey = 'settings'

@@ -17,6 +17,27 @@ function isMozuPattern(pattern) {
 }
 
 /**
+ * 把单个或一组 pattern 归一化为去重后的数组
+ * @param {string|string[]} pattern Redis key 匹配模式
+ * @returns {string[]|null} 合法时返回 pattern 数组，否则返回 null
+ */
+function normalizePatterns(pattern) {
+  const list = Array.isArray(pattern) ? pattern : [pattern]
+  if (list.length === 0) return null
+  const patterns = [...new Set(list)]
+  return patterns.every(isMozuPattern) ? patterns : null
+}
+
+/**
+ * 格式化 pattern 用于日志输出
+ * @param {string|string[]} pattern
+ * @returns {string}
+ */
+function formatPatterns(pattern) {
+  return Array.isArray(pattern) ? pattern.join(', ') : String(pattern)
+}
+
+/**
  * 判断 key 是否匹配本次还原的 pattern
  * @param {string} key
  * @param {string} pattern
@@ -75,13 +96,14 @@ const VALUE_GETTERS = {
 
 /**
  * 把匹配 pattern 的键备份为 .mzb 二进制文件
- * @param {string} pattern Redis key 匹配模式，必须以 "Mozu:" 开头
+ * @param {string|string[]} pattern Redis key 匹配模式（可传多个），都必须以 "Mozu:" 开头
  * @param {string} outputFile 输出文件路径
  * @returns {Promise<number|null|false>} 成功返回记录数；pattern 非法返回 null；目录创建失败返回 false
  */
 async function backupKeys(pattern, outputFile) {
-  if (!isMozuPattern(pattern)) {
-    logger.warn(`backupKeys: 非法 pattern "${pattern}"，必须以 "${MOZU_PREFIX}" 开头`)
+  const patterns = normalizePatterns(pattern)
+  if (!patterns) {
+    logger.warn(`backupKeys: 非法 pattern "${formatPatterns(pattern)}"，必须以 "${MOZU_PREFIX}" 开头`)
     return null
   }
 
@@ -99,36 +121,38 @@ async function backupKeys(pattern, outputFile) {
   const seenKeys = new Set()
 
   try {
-    for await (const keys of Redis.scanStream({ match: pattern, count: 100 })) {
-      const validKeys = []
-      for (const key of keys) {
-        if (!isMozuKey(key) || seenKeys.has(key)) continue
-        seenKeys.add(key)
-        validKeys.push(key)
-      }
-      if (validKeys.length === 0) continue
+    for (const currentPattern of patterns) {
+      for await (const keys of Redis.scanStream({ match: currentPattern, count: 100 })) {
+        const validKeys = []
+        for (const key of keys) {
+          if (!isMozuKey(key) || seenKeys.has(key)) continue
+          seenKeys.add(key)
+          validKeys.push(key)
+        }
+        if (validKeys.length === 0) continue
 
-      const pipeline = Redis.pipeline()
-      validKeys.forEach((key) => {
-        pipeline.type(key)
-        pipeline.ttl(key)
-      })
-      const typeTtlResults = await pipeline.exec()
-
-      const records = await Promise.all(
-        validKeys.map(async (key, index) => {
-          const type = typeTtlResults[index * 2]?.[1]
-          const ttl = typeTtlResults[index * 2 + 1]?.[1]
-          if (!isSupportedType(type)) return null
-          const value = await VALUE_GETTERS[type](key)
-          if (value === null || value === undefined) return null
-          return { key, type, ttl: ttl > 0 ? ttl : null, value }
+        const pipeline = Redis.pipeline()
+        validKeys.forEach((key) => {
+          pipeline.type(key)
+          pipeline.ttl(key)
         })
-      )
+        const typeTtlResults = await pipeline.exec()
 
-      for (const record of records) {
-        if (!record || !isMozuKey(record.key)) continue
-        await writeRecord(target, record)
+        const records = await Promise.all(
+          validKeys.map(async (key, index) => {
+            const type = typeTtlResults[index * 2]?.[1]
+            const ttl = typeTtlResults[index * 2 + 1]?.[1]
+            if (!isSupportedType(type)) return null
+            const value = await VALUE_GETTERS[type](key)
+            if (value === null || value === undefined) return null
+            return { key, type, ttl: ttl > 0 ? ttl : null, value }
+          })
+        )
+
+        for (const record of records) {
+          if (!record || !isMozuKey(record.key)) continue
+          await writeRecord(target, record)
+        }
       }
     }
 
@@ -155,21 +179,22 @@ async function backupKeys(pattern, outputFile) {
 /**
  * 还原备份文件
  * @param {string} backupFile 备份文件路径
- * @param {{purge?: boolean, pattern?: string, safetyBackupFile?: string}} [options] 还原选项
+ * @param {{purge?: boolean, pattern?: string|string[], safetyBackupFile?: string}} [options] 还原选项
  * @returns {Promise<number|null>} 还原的记录数；备份中存在非法 key 时返回 null
  * @throws {Error} 备份为空、损坏、安全快照失败或写入失败时抛出
  */
 async function restoreKeys(backupFile, options = {}) {
   const { purge = true, pattern = `${MOZU_PREFIX}*`, safetyBackupFile = '' } = options ?? {}
+  const patterns = normalizePatterns(pattern)
 
-  if (!isMozuPattern(pattern)) {
-    logger.warn(`restoreKeys: 非法 pattern "${pattern}"，必须以 "${MOZU_PREFIX}" 开头`)
+  if (!patterns) {
+    logger.warn(`restoreKeys: 非法 pattern "${formatPatterns(pattern)}"，必须以 "${MOZU_PREFIX}" 开头`)
     return null
   }
 
   try {
     const buffer = fs.readFileSync(backupFile)
-    const records = decodeMzbBackup(buffer, pattern)
+    const records = decodeMzbBackup(buffer, patterns)
     if (records === null) return null
     if (records.length === 0) throw new Error('备份文件中没有任何记录，已取消还原')
 
@@ -183,7 +208,7 @@ async function restoreKeys(backupFile, options = {}) {
         }
         let snapshotResult
         try {
-          snapshotResult = await backupKeys(pattern, safetyTarget)
+          snapshotResult = await backupKeys(patterns, safetyTarget)
         } catch (error) {
           throw new Error(`还原前安全快照生成失败，已中止还原：${error?.message || error}`, { cause: error })
         }
@@ -196,7 +221,7 @@ async function restoreKeys(backupFile, options = {}) {
 
     try {
       const restored = await writeRecords(records)
-      if (purge) await purgeMissingKeys(new Set(records.map((record) => record.key)), pattern)
+      if (purge) await purgeMissingKeys(new Set(records.map((record) => record.key)), patterns)
       return restored
     } catch (error) {
       if (snapshotFile && error && typeof error === 'object' && !error.safetyBackupFile) {
@@ -213,10 +238,10 @@ async function restoreKeys(backupFile, options = {}) {
 /**
  * 解码 .mzb 备份并校验记录数与 key；key 非法返回 null
  * @param {Buffer} buffer 备份文件内容
- * @param {string} pattern 允许的 key 模式
+ * @param {string[]} patterns 允许的 key 模式
  * @returns {object[]|null} 记录数组；存在非法 key 时返回 null
  */
-function decodeMzbBackup(buffer, pattern) {
+function decodeMzbBackup(buffer, patterns) {
   const { trailer, payload } = openMzbBuffer(buffer)
   const records = Array.from(decodeRecords(payload))
 
@@ -226,23 +251,23 @@ function decodeMzbBackup(buffer, pattern) {
     )
   }
 
-  return validateBackupRecords(records, pattern)
+  return validateBackupRecords(records, patterns)
 }
 
 /**
  * 校验备份记录并去重
  * @param {object[]} records
- * @param {string} pattern
+ * @param {string[]} patterns
  * @returns {object[]|null}
  */
-function validateBackupRecords(records, pattern) {
+function validateBackupRecords(records, patterns) {
   const unique = new Map()
   for (const record of records) {
     if (!record || typeof record !== 'object' || Array.isArray(record)) {
       throw new Error('备份文件中存在格式错误的记录')
     }
-    if (!isMozuKey(record.key) || !keyMatchesPattern(record.key, pattern)) {
-      logger.warn(`restoreKeys: 备份文件中存在非法 key "${record?.key}"，必须匹配 "${pattern}"`)
+    if (!isMozuKey(record.key) || !patterns.some((pattern) => keyMatchesPattern(record.key, pattern))) {
+      logger.warn(`restoreKeys: 备份文件中存在非法 key "${record?.key}"，必须匹配 "${patterns.join('" 或 "')}"`)
       return null
     }
     if (!isSupportedType(record.type)) {
@@ -280,9 +305,14 @@ function validateBackupRecords(records, pattern) {
   return [...unique.values()]
 }
 
-async function purgeMissingKeys(backupKeySet, pattern) {
-  const existingKeys = await scanAllKeys(pattern)
-  const keysToDelete = existingKeys.filter((key) => isMozuKey(key) && !backupKeySet.has(key))
+async function purgeMissingKeys(backupKeySet, patterns) {
+  const existingKeys = new Set()
+  for (const pattern of patterns) {
+    for (const key of await scanAllKeys(pattern)) {
+      if (isMozuKey(key)) existingKeys.add(key)
+    }
+  }
+  const keysToDelete = [...existingKeys].filter((key) => !backupKeySet.has(key))
 
   let deletedCount = 0
   for (let index = 0; index < keysToDelete.length; index += BATCH_SIZE) {

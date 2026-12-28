@@ -1,0 +1,413 @@
+<template>
+  <div class="backup-container">
+    <a-card title="发言榜备份管理" :bordered="false">
+      <div class="toolbar">
+        <a-space>
+          <a-button type="primary" @click="showBackupModal">
+            <template #icon>
+              <cloud-upload-outlined />
+            </template>
+            手动备份
+          </a-button>
+          <a-button danger :disabled="selectedRowKeys.length === 0" @click="showBatchDeleteConfirm">
+            <template #icon>
+              <delete-outlined />
+            </template>
+            批量删除
+          </a-button>
+        </a-space>
+        <span v-if="isUpdating" class="update-hint"> <sync-outlined spin /> 更新中... </span>
+      </div>
+
+      <a-table
+        :columns="columns"
+        :data-source="backupList"
+        :loading="loading && backupList.length === 0"
+        :row-selection="rowSelection"
+        :pagination="false"
+        :locale="tableLocale"
+        row-key="filename"
+        class="backup-table"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'action'">
+            <a-space>
+              <a-button type="link" size="small" @click="showRestoreConfirm(record)">
+                <template #icon>
+                  <history-outlined />
+                </template>
+                还原
+              </a-button>
+              <a-button type="link" danger size="small" @click="showDeleteConfirm(record)">
+                <template #icon>
+                  <delete-outlined />
+                </template>
+                删除
+              </a-button>
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-modal
+      v-model:visible="backupModalVisible"
+      title="手动备份"
+      ok-text="开始备份"
+      cancel-text="取消"
+      @ok="handleCreateBackup"
+      :confirm-loading="backupLoading"
+      width="450px"
+    >
+      <a-form :label-col="{ span: 6 }" :wrapper-col="{ span: 18 }">
+        <a-form-item label="备份文件名" help="留空则自动生成时间格式文件名，保存为 .mzb 二进制备份">
+          <a-input v-model:value="backupFilename" placeholder="例如：2026-01-01_12:00" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:visible="restoreModalVisible"
+      title="确认还原备份"
+      @ok="executeRestore"
+      ok-text="确认还原"
+      cancel-text="取消"
+      :confirm-loading="restoreLoading"
+      width="480px"
+    >
+      <div class="confirm-content">
+        <p><strong>备份文件：</strong>{{ currentRestoreFile?.filename }}</p>
+        <p style="color: #ff4d4f; margin-top: 12px">
+          ⚠️ 还原操作将覆盖当前所有发言榜数据，此操作不可撤销，请谨慎操作！
+        </p>
+        <p>确定要还原此发言榜备份吗？</p>
+      </div>
+    </a-modal>
+
+    <a-modal
+      v-model:visible="deleteModalVisible"
+      title="确认删除备份"
+      @ok="executeSingleDelete"
+      ok-text="确认删除"
+      cancel-text="取消"
+      :confirm-loading="deleteLoading"
+      width="450px"
+    >
+      <div class="confirm-content">
+        <p><strong>备份文件：</strong>{{ currentDeleteFile?.filename }}</p>
+        <p>删除后将无法恢复，确定要删除该发言榜备份文件吗？</p>
+      </div>
+    </a-modal>
+
+    <a-modal
+      v-model:visible="batchDeleteModalVisible"
+      title="确认批量删除"
+      @ok="executeBatchDelete"
+      ok-text="确认删除"
+      cancel-text="取消"
+      :confirm-loading="batchDeleteLoading"
+      width="480px"
+    >
+      <div class="confirm-content">
+        <p>
+          <strong>已选择 {{ selectedRowKeys.length }} 个备份文件：</strong>
+        </p>
+        <ul style="max-height: 200px; overflow-y: auto; margin-top: 8px; padding-left: 20px">
+          <li v-for="key in selectedRowKeys" :key="key">{{ key }}</li>
+        </ul>
+        <p style="margin-top: 12px">批量删除后将无法恢复，确定要删除这些备份文件吗？</p>
+      </div>
+    </a-modal>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { message } from 'ant-design-vue'
+import { DeleteOutlined, SyncOutlined, CloudUploadOutlined, HistoryOutlined } from '@ant-design/icons-vue'
+import { request } from '../../api/http'
+import { useAuthGuard } from '../../composables/useAuthGuard'
+import { useVisibilityRefresh } from '../../composables/useVisibilityRefresh'
+import { useSessionCache } from '../../composables/useSessionCache'
+import { createTableLocale } from '../../constants/table'
+
+const { ensureAuth } = useAuthGuard()
+const { read: getCachedData, write: setCachedData } = useSessionCache('fayan_backup_list_cache')
+const tableLocale = createTableLocale()
+
+const loading = ref(false)
+const backupList = ref([])
+const selectedRowKeys = ref([])
+const isUpdating = ref(false)
+
+const columns = [
+  {
+    title: '备份文件名称',
+    dataIndex: 'filename',
+    key: 'filename',
+    ellipsis: true,
+    sorter: (a, b) => a.filename.localeCompare(b.filename),
+    sortDirections: ['ascend', 'descend']
+  },
+  {
+    title: '操作',
+    key: 'action',
+    width: 180,
+    align: 'center'
+  }
+]
+
+const rowSelection = computed(() => ({
+  selectedRowKeys: selectedRowKeys.value,
+  onChange: (keys) => {
+    selectedRowKeys.value = keys
+  }
+}))
+
+const fetchBackupList = async (silent = false) => {
+  if (!silent) {
+    loading.value = true
+  } else {
+    isUpdating.value = true
+  }
+  try {
+    const data = await request('/api/fayan/backup?action=getlist')
+    let parsedList = []
+    if (data?.backups && Array.isArray(data.backups)) {
+      parsedList = data.backups.map((filename) => ({ filename }))
+    }
+    backupList.value = parsedList
+    setCachedData(parsedList)
+  } catch (error) {
+    if (error.message !== '未授权') {
+      if (!silent) {
+        message.error(error.message || '获取备份列表失败')
+      }
+    }
+
+    if (silent && backupList.value.length === 0) {
+      const cached = getCachedData()
+      if (cached) {
+        backupList.value = cached
+      }
+    }
+  } finally {
+    if (!silent) {
+      loading.value = false
+    } else {
+      isUpdating.value = false
+    }
+  }
+}
+
+const restoreModalVisible = ref(false)
+const restoreLoading = ref(false)
+const currentRestoreFile = ref(null)
+
+const showRestoreConfirm = (record) => {
+  currentRestoreFile.value = record
+  restoreModalVisible.value = true
+}
+
+const executeRestore = async () => {
+  if (!currentRestoreFile.value) return
+
+  restoreLoading.value = true
+  try {
+    await request(`/api/fayan/backup?action=restore&filename=${encodeURIComponent(currentRestoreFile.value.filename)}`)
+    message.success(`还原备份 ${currentRestoreFile.value.filename} 成功`)
+    restoreModalVisible.value = false
+    currentRestoreFile.value = null
+    fetchBackupList(true)
+  } catch (error) {
+    if (error.message !== '未授权') {
+      message.error(error.message || '还原失败')
+    }
+  } finally {
+    restoreLoading.value = false
+  }
+}
+
+const deleteModalVisible = ref(false)
+const deleteLoading = ref(false)
+const currentDeleteFile = ref(null)
+
+const showDeleteConfirm = (record) => {
+  currentDeleteFile.value = record
+  deleteModalVisible.value = true
+}
+
+const executeSingleDelete = async () => {
+  if (!currentDeleteFile.value) return
+
+  deleteLoading.value = true
+  try {
+    await request('/api/fayan/backup?action=delete', {
+      method: 'POST',
+      body: JSON.stringify({
+        files: [currentDeleteFile.value.filename]
+      })
+    })
+
+    message.success('删除成功')
+    backupList.value = backupList.value.filter((item) => item.filename !== currentDeleteFile.value.filename)
+    selectedRowKeys.value = selectedRowKeys.value.filter((key) => key !== currentDeleteFile.value.filename)
+    setCachedData(backupList.value)
+    deleteModalVisible.value = false
+    currentDeleteFile.value = null
+    fetchBackupList(true)
+  } catch (error) {
+    if (error.message !== '未授权') {
+      message.error(error.message || '删除失败')
+    }
+  } finally {
+    deleteLoading.value = false
+  }
+}
+
+const batchDeleteModalVisible = ref(false)
+const batchDeleteLoading = ref(false)
+
+const showBatchDeleteConfirm = () => {
+  batchDeleteModalVisible.value = true
+}
+
+const executeBatchDelete = async () => {
+  batchDeleteLoading.value = true
+  try {
+    await request('/api/fayan/backup?action=delete', {
+      method: 'POST',
+      body: JSON.stringify({
+        files: selectedRowKeys.value
+      })
+    })
+
+    message.success(`成功删除 ${selectedRowKeys.value.length} 个备份文件`)
+    backupList.value = backupList.value.filter((item) => !selectedRowKeys.value.includes(item.filename))
+    selectedRowKeys.value = []
+    setCachedData(backupList.value)
+    batchDeleteModalVisible.value = false
+    fetchBackupList(true)
+  } catch (error) {
+    if (error.message !== '未授权') {
+      message.error(error.message || '批量删除失败')
+    }
+    console.error('Error:', error)
+  } finally {
+    batchDeleteLoading.value = false
+  }
+}
+
+const backupModalVisible = ref(false)
+const backupLoading = ref(false)
+const backupFilename = ref('')
+
+const showBackupModal = () => {
+  backupFilename.value = ''
+  backupModalVisible.value = true
+}
+
+const handleCreateBackup = async () => {
+  backupLoading.value = true
+  try {
+    let url = '/api/fayan/backup?action=backup'
+    if (backupFilename.value.trim()) {
+      url += `&filename=${encodeURIComponent(backupFilename.value.trim())}`
+    }
+    await request(url)
+    message.success('备份创建成功')
+    backupModalVisible.value = false
+    fetchBackupList(true)
+  } catch (error) {
+    if (error.message !== '未授权') {
+      message.error(error.message || '备份失败')
+    }
+  } finally {
+    backupLoading.value = false
+  }
+}
+
+useVisibilityRefresh(() => {
+  fetchBackupList(true)
+})
+
+onMounted(() => {
+  if (!ensureAuth()) return
+
+  const cached = getCachedData()
+  if (cached && cached.length > 0) {
+    backupList.value = cached
+    fetchBackupList(true)
+  } else {
+    fetchBackupList(false)
+  }
+})
+</script>
+
+<style scoped>
+.backup-container {
+  width: 100%;
+}
+
+.toolbar {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--lg-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.backup-table {
+  margin-top: 16px;
+}
+
+.confirm-content {
+  line-height: 1.8;
+  font-size: 14px;
+}
+
+.confirm-content ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.confirm-content li {
+  margin-bottom: 4px;
+  word-break: break-all;
+}
+
+:deep(.ant-table-wrapper) {
+  overflow-x: auto;
+}
+
+:deep(.ant-table) {
+  min-width: 500px;
+}
+
+:deep(.ant-table-thead > tr > th:last-child),
+:deep(.ant-table-tbody > tr > td:last-child) {
+  position: sticky;
+  right: 0;
+  background: var(--lg-surface-strong);
+  z-index: 2;
+  box-shadow: -2px 0 12px rgba(0, 0, 0, 0.05);
+}
+
+:deep(.ant-table-thead > tr > th:last-child) {
+  z-index: 3;
+  background: var(--lg-surface-weak);
+}
+
+:deep(.ant-table-tbody > tr:hover > td:last-child) {
+  background: rgba(var(--lg-aurora-cyan), 0.24);
+}
+
+:deep(.ant-table-row-selected > td:last-child) {
+  background: rgba(var(--lg-aurora-violet), 0.26);
+}
+
+:deep(.ant-table-row-selected:hover > td:last-child) {
+  background: rgba(var(--lg-aurora-violet), 0.34);
+}
+</style>

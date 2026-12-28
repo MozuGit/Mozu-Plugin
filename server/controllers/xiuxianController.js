@@ -1,13 +1,11 @@
 import { rm, cp } from 'fs/promises'
 import path from 'path'
-import { unlink } from 'node:fs/promises'
 
 import Redis from '#Redis'
 import Config from '#Config'
 import { getBearerToken, isTokenValid } from '../../lib/panelAuth.js'
-import { backupKeys, restoreKeys } from '../../scripts/backup.js'
-import { listBackupFiles, resolveBackupFile, resolveUniqueBackupName } from '../../scripts/backupFiles.js'
 import { Version } from '../../model/Config/Version.js'
+import { createBackupHandler } from './backupController.js'
 import {
   buildDailyTrend,
   buildMonthlyTrend,
@@ -1031,154 +1029,7 @@ const modifySect = async (req, res) => {
   }
 }
 
-export const handleBackup = async (req, res) => {
-  const auth = await validateToken(req)
-  if (!auth.valid) {
-    return res.status(401).json({
-      success: false,
-      message: auth.error
-    })
-  }
-  const { action } = req.query
-  try {
-    if (action === 'getlist') {
-      return await getBackupList(req, res)
-    }
-
-    if (action === 'restore') {
-      return await restoreBackup(req, res)
-    }
-
-    if (action === 'backup') {
-      return await Backup(req, res)
-    }
-
-    if (action === 'delete') {
-      return await deleteBackup(req, res)
-    }
-
-    return res.json({ success: false, message: '未知的备份操作' })
-  } catch (error) {
-    res.json({
-      success: false,
-      message: error.message
-    })
-  }
-}
-
-const BACKUP_PATTERN = 'Mozu:xiuxian:*'
-
-function getBackupDir() {
-  return path.join(Version.Plugin_Path, 'backup', 'xiuxian')
-}
-
-const getBackupList = async (req, res) => {
-  try {
-    const backups = await listBackupFiles(getBackupDir())
-    res.json({
-      success: true,
-      data: {
-        backups
-      }
-    })
-  } catch (error) {
-    res.json({ success: false, message: error.message })
-  }
-}
-
-const restoreBackup = async (req, res) => {
-  try {
-    const { filename } = req.query
-    const backupDir = getBackupDir()
-    const target = resolveBackupFile(backupDir, filename)
-    if (!target) {
-      return res.json({ success: false, message: '备份文件不存在' })
-    }
-
-    const stamp = formatTime(Date.now())
-    const safetyFileName = await resolveUniqueBackupName(backupDir, `pre-restore-${stamp}`, `pre-restore-${stamp}.mzb`)
-    if (!safetyFileName) {
-      return res.json({ success: false, message: '无法生成还原前安全快照文件名，已取消还原' })
-    }
-
-    try {
-      const restored = await restoreKeys(target.path, {
-        purge: true,
-        pattern: BACKUP_PATTERN,
-        safetyBackupFile: path.join(backupDir, safetyFileName)
-      })
-      if (typeof restored !== 'number') {
-        return res.json({ success: false, message: '备份文件中存在非法 key，已取消还原' })
-      }
-      res.json({
-        success: true,
-        message: `还原成功，还原前快照：${safetyFileName}`,
-        data: { filename: target.name, restored, safetyBackup: safetyFileName }
-      })
-    } catch (error) {
-      const safetyBackup = error?.safetyBackupFile ? path.basename(error.safetyBackupFile) : ''
-      return res.json({
-        success: false,
-        message: safetyBackup
-          ? `${error?.message || '还原失败'}（已保留还原前快照 ${safetyBackup}）`
-          : error?.message || '还原失败',
-        ...(safetyBackup ? { data: { safetyBackup } } : {})
-      })
-    }
-  } catch (error) {
-    res.json({ success: false, message: error.message })
-  }
-}
-
-const Backup = async (req, res) => {
-  try {
-    const { filename } = req.query
-    const backupDir = getBackupDir()
-    const fileName = await resolveUniqueBackupName(backupDir, filename, formatTime(Date.now()) + '.mzb')
-    if (!fileName) {
-      return res.json({ success: false, message: '无法生成备份文件名' })
-    }
-    const filePath = path.join(backupDir, fileName)
-    const result = await backupKeys(BACKUP_PATTERN, filePath)
-    if (typeof result !== 'number') {
-      return res.json({ success: false, message: '备份失败，请查看后台日志' })
-    }
-    res.json({ success: true, data: { filename: fileName, count: result } })
-  } catch (error) {
-    res.json({ success: false, message: error.message })
-  }
-}
-
-const deleteBackup = async (req, res) => {
-  try {
-    const { files } = req.body
-    if (!Array.isArray(files) || files.length === 0) {
-      return res.json({ success: false, message: '请指定要删除的备份文件' })
-    }
-    const backupDir = getBackupDir()
-    const targets = files.map((file) => resolveBackupFile(backupDir, file)).filter((target) => target !== null)
-    if (targets.length === 0) {
-      return res.json({ success: false, message: '备份文件不存在' })
-    }
-    const results = await Promise.allSettled(targets.map((target) => unlink(target.path)))
-    const removed = []
-    const failed = []
-    results.forEach((result, index) => {
-      if (result.status === 'fulfilled') removed.push(targets[index].name)
-      else failed.push(targets[index].name)
-    })
-    if (failed.length > 0) {
-      return res.json({
-        success: false,
-        message: `部分备份删除失败：${failed.join('、')}`,
-        data: { removed, failed }
-      })
-    }
-    res.json({ success: true, data: { removed } })
-  } catch (error) {
-    res.json({ success: false, message: error.message })
-  }
-}
+export const handleBackup = createBackupHandler('xiuxian')
 
 async function validateToken(req) {
   const token = getBearerToken(req)
@@ -1203,22 +1054,4 @@ function gettoday(num = 0) {
   const day = currentDate.getDate().toString().padStart(2, '0')
   const date_time = `${year}-${month}-${day}`
   return date_time
-}
-
-/**
- * 时间戳转 2026-01-01_08-00 格式
- * @param {number} timestamp 秒级/毫秒级时间戳自动兼容
- * @returns {string} 格式化时间
- */
-function formatTime(timestamp) {
-  const time = timestamp.toString().length === 10 ? timestamp * 1000 : timestamp
-  const d = new Date(time)
-
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const h = String(d.getHours()).padStart(2, '0')
-  const m = String(d.getMinutes()).padStart(2, '0')
-
-  return `${year}-${month}-${day}_${h}-${m}`
 }

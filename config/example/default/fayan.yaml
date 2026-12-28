@@ -6,3 +6,9 @@ sendMarkdown: true
 
 # 排行榜最多显示
 count: 10
+
+# 发言榜定时备份cron表达式
+cronBackup: 0 0 * * * *
+
+# 发言榜备份文件上限
+maxBackupFile: 10

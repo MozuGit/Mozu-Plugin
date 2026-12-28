@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { MzbError, decodeRecords, openMzbBuffer } from './mzb.js'
+import { MzbError, decodeRecords, openMzbBuffer } from '../model/backup/mzb.js'
 
 const USAGE = `用法：node scripts/backup-tool.js <命令> [参数]
 
