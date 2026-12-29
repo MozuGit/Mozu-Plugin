@@ -35,6 +35,12 @@ export default [
     }
   },
   {
+    field: 'panel.auth.allow_guest_view',
+    label: '允许免登录查看',
+    bottomHelpMessage: '允许免登录查看部分信息',
+    component: 'Switch'
+  },
+  {
     field: 'panel.login.trustProxy',
     label: '反代/CDN 信任',
     helpMessage: '修改后需要重启才能生效',

@@ -1,10 +1,12 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import login from '../views/login.vue'
+import { TOKEN_KEY } from '../api/http'
+import { getAuthStatus, loginAction, loginRedirect } from '../composables/useAuthGuard'
 
 const routes = [
   {
     path: '/',
-    redirect: '/login'
+    redirect: '/xiuxian'
   },
   {
     path: '/login',
@@ -23,6 +25,7 @@ const routes = [
       {
         path: '',
         name: 'xiuxian',
+        meta: { guest: true },
         component: () => import('../views/xiuxian/home.vue')
       },
       {
@@ -94,6 +97,7 @@ const routes = [
   {
     path: '/about',
     name: 'about',
+    meta: { guest: true },
     component: () => import('../views/about.vue')
   }
 ]
@@ -103,15 +107,18 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token')
-  if (to.path !== '/login' && !token) {
-    next('/login')
-  } else if (to.path === '/login' && token) {
-    next('/xiuxian')
-  } else {
-    next()
+router.beforeEach(async (to, from) => {
+  if (to.name === 'login') {
+    loginAction.value = null
+    if (!localStorage.getItem(TOKEN_KEY)) return true
+    return (await getAuthStatus()).authenticated ? '/xiuxian' : true
   }
+  const { authenticated, allowGuestView } = await getAuthStatus()
+  if (authenticated || (allowGuestView && to.meta.guest)) {
+    if (from.meta.guest) loginAction.value = null
+    return true
+  }
+  return loginRedirect(from, allowGuestView, () => router.push(to.fullPath))
 })
 
 export default router

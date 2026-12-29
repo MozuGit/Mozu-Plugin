@@ -39,10 +39,8 @@ export async function requestRaw(url, options = {}) {
     ...customHeaders
   }
 
-  if (auth) {
-    const token = localStorage.getItem(TOKEN_KEY)
-    if (token) headers.Authorization = `Bearer ${token}`
-  }
+  const token = auth ? localStorage.getItem(TOKEN_KEY) : null
+  if (token) headers.Authorization = `Bearer ${token}`
 
   const config = { ...rest, headers }
   const isFormData = typeof FormData !== 'undefined' && config.body instanceof FormData
@@ -61,7 +59,7 @@ export async function requestRaw(url, options = {}) {
   const body = await res.json().catch(() => null)
 
   if (res.status === 401) {
-    if (auth) {
+    if (auth && token === localStorage.getItem(TOKEN_KEY)) {
       localStorage.removeItem(TOKEN_KEY)
       onUnauthorized?.()
     }

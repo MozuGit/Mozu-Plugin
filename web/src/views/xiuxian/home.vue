@@ -178,8 +178,10 @@ import { CopyOutlined, DashboardOutlined, LineChartOutlined, ReloadOutlined, Tea
 import * as echarts from 'echarts'
 import { request, isUnauthorized } from '../../api/http'
 import { useAppearance } from '../../composables/useAppearance'
+import { useAuthGuard } from '../../composables/useAuthGuard'
 
 const { appearance } = useAppearance()
+const { runWithAuth } = useAuthGuard()
 
 const playerCount = ref(0)
 const sectCount = ref(0)
@@ -330,7 +332,10 @@ const fetchActivePlayers = async (point) => {
       playerId: item[1]
     }))
   } catch (error) {
-    if (!isUnauthorized(error)) {
+    if (isUnauthorized(error)) {
+      modalVisible.value = false
+      playerList.value = []
+    } else {
       message.error(error.message || '获取活跃玩家失败')
     }
   } finally {
@@ -355,10 +360,13 @@ const initChart = () => {
 const showPlayerList = (index) => {
   const point = activeTrend.value[index]
   if (!point) return
-  selectedDate.value = point.date
-  selectedPointType.value = point.type
-  modalVisible.value = true
-  fetchActivePlayers(point)
+  runWithAuth(() => {
+    playerList.value = []
+    selectedDate.value = point.date
+    selectedPointType.value = point.type
+    modalVisible.value = true
+    fetchActivePlayers(point)
+  })
 }
 
 const handleChartPointerDown = (event) => {

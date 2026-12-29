@@ -1,1 +1,1 @@
-function e(e){let t={triggerAsc:``,triggerDesc:``,cancelSort:`取消排序`};return e&&(t.emptyText=e),t}export{e as t};
+function e(e,t=3e5){let n=`${e}:time`;return{read:()=>{try{let r=sessionStorage.getItem(e),i=Number(sessionStorage.getItem(n));return!r||!i||Date.now()-i>t?null:JSON.parse(r)}catch{return null}},write:t=>{try{sessionStorage.setItem(e,JSON.stringify(t)),sessionStorage.setItem(n,String(Date.now()))}catch{}},clear:()=>{try{sessionStorage.removeItem(e),sessionStorage.removeItem(n)}catch{}}}}export{e as t};

@@ -3,7 +3,7 @@ import path from 'path'
 
 import Redis from '#Redis'
 import Config from '#Config'
-import { getBearerToken, isTokenValid } from '../../lib/panelAuth.js'
+import { getBearerToken, isGuestViewAllowed, isTokenValid } from '../../lib/panelAuth.js'
 import { Version } from '../../model/Config/Version.js'
 import { createBackupHandler } from './backupController.js'
 import {
@@ -21,12 +21,14 @@ const ROOT_DROP_KEYS = ['five_elements', 'advanced', 'supreme', 'mozumo']
 
 export const getInfo = async (req, res) => {
   try {
-    const auth = await validateToken(req)
-    if (!auth.valid) {
-      return res.status(401).json({
-        success: false,
-        message: auth.error
-      })
+    if (!isGuestViewAllowed()) {
+      const auth = await validateToken(req)
+      if (!auth.valid) {
+        return res.status(401).json({
+          success: false,
+          message: auth.error
+        })
+      }
     }
     const playerCount = parseInt(await Redis.get('Mozu:xiuxian:openid:counter'), 10)
     const sectCount = parseInt(await Redis.get('Mozu:xiuxian:sectid:counter'), 10)
@@ -75,7 +77,7 @@ export const getInfo = async (req, res) => {
       data: data
     })
   } catch (error) {
-    res.json({ success: false, message: error.message })
+    res.json({ success: false, message: '获取修仙概览失败' })
   }
 }
 

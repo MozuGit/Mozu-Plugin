@@ -5,6 +5,7 @@ import {
   MAX_CODE_ATTEMPTS,
   tokenKey,
   getBearerToken,
+  isGuestViewAllowed,
   isTokenValid,
   revokeToken,
   revokeAllTokens
@@ -123,6 +124,16 @@ export const handleLogin = async (req, res) => {
 
   try {
     // 读取类接口：允许 GET/POST
+    if (action === 'status') {
+      res.set('Cache-Control', 'no-store')
+      return res.json({
+        success: true,
+        data: {
+          allowGuestView: isGuestViewAllowed(),
+          authenticated: await isTokenValid(getBearerToken(req))
+        }
+      })
+    }
     if (action === 'get_code_ttl') {
       return await handleGetCodeTTL(req, res)
     }

@@ -91,6 +91,7 @@ pnpm install
 默认地址 `http://<服务器IP>:11451`。首次使用先在锅巴面板或 `config/panel/config/login.yaml` 设置密码 可直接写明文，首次登录成功后会自动转存为 scrypt 哈希；若明文恰为 64 位纯十六进制，请写成 `plain:<密码>`；公网使用请加 HTTPS / 反代
 
 - 功能：修仙总览、玩家 / 宗门 / CDK 管理、修仙配置、修仙与发言榜备份及还原、外观、2FA
+- 默认允许访客查看「魔族陌修仙 → 首页」的汇总数据和「关于」页面。查看活跃玩家明细或进入其他页面时会弹出登录窗口。要恢复先登录再访问，请在锅巴面板关闭「允许免登录查看部分信息」，或在 `config/panel/config/auth.yaml` 中设置 `allow_guest_view: false`。
 - 忘记密码：登录页「忘记密码」→ 在控制台查看 `[魔族陌面版][验证码]` 的 8 位数字（开启 2FA 时还需要验证器动态码）
 - 2FA 密钥丢失：在锅巴面板执行「强制关闭 TOTP」，或由服务器管理员编辑 `config/panel/config/login.yaml` 将 `totp.enabled` 设为 `false` 后重置密码
 - 公网使用：设置强密码并开启 2FA；有 Nginx / CDN 时配置 `trustProxy`

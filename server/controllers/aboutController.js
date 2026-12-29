@@ -1,17 +1,16 @@
 import Redis from '#Redis'
-import { getBearerToken, isTokenValid } from '../../lib/panelAuth.js'
+import { getBearerToken, isGuestViewAllowed, isTokenValid } from '../../lib/panelAuth.js'
 import { Version } from '../../model/Config/Version.js'
 
 export const getInfo = async (req, res) => {
   try {
-    const presence = await isTokenValid(getBearerToken(req))
-    if (!presence) {
+    if (!isGuestViewAllowed() && !(await isTokenValid(getBearerToken(req)))) {
       return res.status(401).json({
         success: false,
         message: 'token过期或无效'
       })
     }
-    let data
+    let data = {}
     const cachedData = await Redis.get('Mozu:panel:package.json')
     if (!cachedData) {
       const response = await fetch('https://api.gitcode.com/api/v5/repos/MozuGit/Mozu-Plugin/contents/package.json')
@@ -33,6 +32,6 @@ export const getInfo = async (req, res) => {
       }
     })
   } catch (error) {
-    res.json({ success: false, message: error.message })
+    res.json({ success: false, message: '获取插件信息失败' })
   }
 }

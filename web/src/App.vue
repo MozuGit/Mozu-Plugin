@@ -24,7 +24,7 @@
           </div>
 
           <a-menu
-            v-model:selectedKeys="selectedKeys"
+            :selectedKeys="selectedKeys"
             mode="inline"
             :inline-collapsed="collapsed"
             @click="handleMenuClick"
@@ -70,6 +70,19 @@
         </a-layout-content>
       </a-layout>
     </a-layout>
+
+    <a-modal
+      v-if="route.meta.guest"
+      :open="!!loginAction"
+      :footer="null"
+      :width="424"
+      centered
+      destroy-on-close
+      aria-label="魔族陌登录"
+      @cancel="loginAction = null"
+    >
+      <LoginPage dialog @success="completeLogin" />
+    </a-modal>
   </a-config-provider>
 </template>
 
@@ -85,7 +98,9 @@ import {
   InfoCircleOutlined
 } from '@ant-design/icons-vue'
 import { useAppearance } from './composables/useAppearance'
+import { loginAction } from './composables/useAuthGuard'
 import { useMobile } from './composables/useMobile'
+import LoginPage from './views/login.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -93,6 +108,12 @@ const route = useRoute()
 const { primaryColor, primaryTextColor, onPrimaryColor, radiusToken, preset, isDark } = useAppearance()
 const { isMobile } = useMobile()
 const collapsed = ref(false)
+
+function completeLogin() {
+  const resume = loginAction.value
+  loginAction.value = null
+  resume?.()
+}
 
 watch(
   isMobile,
@@ -161,6 +182,7 @@ const pageTitles = {
 watch(
   () => route.name,
   (name) => {
+    if (name === 'login') document.title = '魔族陌 - 登录'
     if (name && name !== 'login') {
       let subPageTitle = ''
       if (!validRouteNames.includes(name)) {

@@ -627,7 +627,7 @@ const handleLogout = async () => {
     // 网络异常时也清除本地令牌
   } finally {
     localStorage.removeItem('token')
-    router.push('/login')
+    router.replace('/')
     message.success('已退出登录')
   }
 }
