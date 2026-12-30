@@ -111,11 +111,11 @@ pnpm install
 
 ## 联系方式
 
-| 联系方式   | 链接                                         |
-| ---------- | -------------------------------------------- |
-| **QQ**     | [魔族陌](https://qm.qq.com/q/5fKlztbHHG)     |
-| **QQ群**   | [陌陌的猫窝](https://qm.qq.com/q/G0BdsqHQ4M) |
-| **Github** | [MozuGit](https://github.com/MozuGit)        |
+| 联系方式   | 链接                                           |
+| ---------- | ---------------------------------------------- |
+| **QQ**     | [魔族陌](https://qm.qq.com/q/5fKlztbHHG)       |
+| **QQ群**   | [魔族陌的猫窝](https://qm.qq.com/q/G0BdsqHQ4M) |
+| **Github** | [MozuGit](https://github.com/MozuGit)          |
 
 ## 赞助
 

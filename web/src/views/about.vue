@@ -157,7 +157,7 @@
                 />
               </svg>
               <span class="badge-text">QQ群</span>
-              <span class="badge-tag qqgroup-tag">陌陌の小窝</span>
+              <span class="badge-tag qqgroup-tag">魔族陌的猫窝</span>
             </a>
             <a
               href="https://www.ifdian.net/a/Mozumo"

@@ -65,7 +65,7 @@ const RGB = [
 logger.info(buildLoggerRGB('━━━━━━━━━━━━━━━━━━━━━━'))
 logger.info(buildLoggerRGB('┃ Mozu-Plugin 载入成功'))
 logger.info(buildLoggerRGB('┃ 版本：v' + Version.Plugin_Version))
-logger.info(buildLoggerRGB('┃ 陌陌の小窝：976719017'))
+logger.info(buildLoggerRGB('┃ 魔族陌的猫窝：976719017'))
 logger.info(buildLoggerRGB('━━━━━━━━━━━━━━━━━━━━━━'))
 
 function buildLoggerRGB(message) {
